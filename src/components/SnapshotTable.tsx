@@ -110,6 +110,7 @@ export function SnapshotTable({
                 <td className="num">{formatPeriod(observationPeriod(observation) || null)}</td>
                 <td className={`num ${observation && observation.value < 0 ? 'neg' : observation ? 'pos' : ''}`}>
                   {formatIndicatorValue(indicator, observation?.value)}
+                  {observation?.estimated ? <span className="est-flag"> est.</span> : null}
                 </td>
                 <td className={`num ${yoy == null ? '' : yoy < 0 ? 'neg' : 'pos'}`}>{formatChange(indicator, yoy)}</td>
                 <td>

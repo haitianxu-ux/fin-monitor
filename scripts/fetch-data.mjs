@@ -330,6 +330,197 @@ async function fetchImfSdmxLastUpdated(indicator) {
   }
 }
 
+const GDP_CACHE = {
+  loaded: false,
+  quarterlyGdpUsd: {},
+  annualGdpUsd: {},
+}
+
+function quarterFromMonth(period) {
+  const match = String(period).match(/^(\d{4})-(\d{2})$/)
+  if (!match) return null
+  const quarter = Math.ceil(Number(match[2]) / 3)
+  return `${match[1]}-Q${quarter}`
+}
+
+function quartersBetween(startPeriod, endPeriod) {
+  const start = String(startPeriod).match(/^(\d{4})-Q([1-4])$/)
+  const end = String(endPeriod).match(/^(\d{4})-Q([1-4])$/)
+  if (!start || !end) return []
+  const out = []
+  let year = Number(start[1])
+  let quarter = Number(start[2])
+  const endYear = Number(end[1])
+  const endQuarter = Number(end[2])
+  while (year < endYear || (year === endYear && quarter <= endQuarter)) {
+    out.push(`${year}-Q${quarter}`)
+    quarter += 1
+    if (quarter === 5) {
+      quarter = 1
+      year += 1
+    }
+  }
+  return out
+}
+
+function fillPeriodMap(known, periods) {
+  const filled = {}
+  const methods = {}
+  const knownPeriods = Object.keys(known).sort(comparePeriods)
+  for (const period of periods) {
+    if (known[period] != null && Number.isFinite(known[period])) {
+      filled[period] = known[period]
+      methods[period] = 'reported'
+      continue
+    }
+    const prev = [...knownPeriods].reverse().find((item) => comparePeriods(item, period) < 0)
+    const next = knownPeriods.find((item) => comparePeriods(item, period) > 0)
+    if (prev && next) {
+      const span = periodIndex(next) - periodIndex(prev)
+      const step = periodIndex(period) - periodIndex(prev)
+      filled[period] = known[prev] + ((known[next] - known[prev]) * step) / span
+      methods[period] = 'interpolated'
+    } else if (prev) {
+      filled[period] = known[prev]
+      methods[period] = 'carried'
+    } else if (next) {
+      filled[period] = known[next]
+      methods[period] = 'carried'
+    }
+  }
+  return { filled, methods }
+}
+
+async function fetchSdmxSeriesMap(sdmx, countries, frequency, startPeriod) {
+  const countryKey = countries.map((country) => country.iso3).join('+')
+  const batchKey = sdmx.key.replaceAll('{countries}', countryKey)
+  const csvText = await fetchSdmxCsv(sdmxDataUrl(sdmx, batchKey, startPeriod, frequency))
+  return ingestSdmxCsv(csvText, countries, frequency, startPeriod)
+}
+
+function seriesToMap(points) {
+  return Object.fromEntries((points || []).map((point) => [point.period, point.value]))
+}
+
+async function loadGdpCache(countries, app) {
+  if (GDP_CACHE.loaded) return GDP_CACHE
+
+  const startPeriod = '2015-Q1'
+  console.log('  loading IMF quarterly GDP and exchange rates for % of GDP series...')
+  const gdpXdc = await fetchSdmxSeriesMap(
+    {
+      agency: 'IMF.STA',
+      dataflow: 'QNEA',
+      version: '~',
+      key: '{countries}.B1GQ.V.NSA.XDC.Q',
+    },
+    countries,
+    'quarterly',
+    startPeriod,
+  )
+  await sleep(IMF_REQUEST_GAP_MS)
+  const fx = await fetchSdmxSeriesMap(
+    {
+      agency: 'IMF.STA',
+      dataflow: 'ER',
+      version: '~',
+      key: '{countries}.XDC_USD.PA_RT.Q',
+    },
+    countries,
+    'quarterly',
+    startPeriod,
+  )
+  await sleep(IMF_REQUEST_GAP_MS)
+  const annual = await fetchWorldBankSeries(
+    {
+      sourceCode: 'NY.GDP.MKTP.CD',
+      sourceName: 'World Bank Open Data',
+    },
+    countries,
+    2014,
+  )
+
+  const endQuarter = `${new Date().getUTCFullYear()}-Q4`
+  const neededQuarters = quartersBetween(startPeriod, endQuarter)
+
+  for (const country of countries) {
+    const iso3 = country.iso3
+    const gdpMap = seriesToMap(gdpXdc[iso3])
+    const fxMap = seriesToMap(fx[iso3])
+    const annualMap = Object.fromEntries((annual.series[iso3] || []).map((point) => [String(point.year), point.value]))
+    const fxFilled = fillPeriodMap(fxMap, neededQuarters)
+    const reportedUsd = {}
+    for (const period of neededQuarters) {
+      if (gdpMap[period] != null && fxFilled.filled[period]) {
+        reportedUsd[period] = gdpMap[period] / fxFilled.filled[period]
+      }
+    }
+    const gdpFilled = fillPeriodMap(reportedUsd, neededQuarters)
+    const quarterly = {}
+    for (const period of neededQuarters) {
+      if (gdpFilled.filled[period] != null) {
+        const fxEstimated = Boolean(fxFilled.methods[period] && fxFilled.methods[period] !== 'reported')
+        const gdpMethod = gdpFilled.methods[period] || 'interpolated'
+        quarterly[period] = {
+          value: gdpFilled.filled[period],
+          method: gdpMethod === 'reported' && !fxEstimated ? 'reported' : fxEstimated && gdpMethod === 'reported' ? fxFilled.methods[period] : gdpMethod,
+        }
+        continue
+      }
+      const year = periodYear(period)
+      const annualGdp = annualMap[String(year)] || annualMap[String(year - 1)]
+      if (annualGdp) {
+        quarterly[period] = {
+          value: annualGdp / 4,
+          method: annualMap[String(year)] ? 'allocated' : 'carried',
+        }
+      }
+    }
+    GDP_CACHE.quarterlyGdpUsd[iso3] = quarterly
+    GDP_CACHE.annualGdpUsd[iso3] = annualMap
+  }
+
+  GDP_CACHE.loaded = true
+  return GDP_CACHE
+}
+
+async function fetchDerivedPctGdpSeries(indicator, countries, app, seriesByIndicator) {
+  const derived = indicator.derived
+  const numerator = seriesByIndicator[derived.numeratorId]
+  if (!numerator) {
+    throw new Error(`${indicator.id}: derived numerator ${derived.numeratorId} has not been fetched`)
+  }
+  const cache = await loadGdpCache(countries, app)
+  const series = {}
+  for (const country of countries) {
+    const points = []
+    for (const point of numerator[country.iso3] || []) {
+      const quarter = indicatorFrequency(indicator) === 'monthly' ? quarterFromMonth(point.period) : point.period
+      const gdp = cache.quarterlyGdpUsd[country.iso3]?.[quarter]
+      if (!gdp || !gdp.value) continue
+      const denom = derived.gdpFrequency === 'monthly' ? gdp.value / 3 : gdp.value
+      if (!denom) continue
+      points.push({
+        period: point.period,
+        year: point.year,
+        value: (point.value / denom) * 100,
+        estimated: gdp.method !== 'reported',
+        gdpMethod: gdp.method,
+      })
+    }
+    series[country.iso3] = points
+  }
+  const observations = Object.values(series).reduce((sum, points) => sum + points.length, 0)
+  if (!observations) {
+    throw new Error(`${indicator.id}: no % of GDP observations could be computed`)
+  }
+  return {
+    series,
+    lastUpdated: null,
+    officialName: indicator.sourceName || indicator.label,
+  }
+}
+
 async function fetchImfSdmxSeries(indicator, countries, app) {
   const sdmx = indicator.sdmx
   if (!sdmx?.agency || !sdmx?.dataflow || !sdmx?.key) {
@@ -409,6 +600,8 @@ function buildLatest(countries, indicators, seriesByIndicator) {
         previousYear: previous?.year ?? null,
         previousValue: previous?.value ?? null,
         yoyChange: previous ? current.value - previous.value : null,
+        estimated: Boolean(current.estimated),
+        gdpMethod: current.gdpMethod ?? null,
       }
     }
   }
@@ -462,13 +655,17 @@ async function main() {
   const sourceUpdates = {}
 
   for (const indicator of indicators) {
-    const sourceLabel = indicator.sdmx
-      ? `imf-sdmx:${indicator.sdmx.dataflow}:${indicator.sourceCode}`
-      : `${indicator.source}:${indicator.sourceCode}`
+    const sourceLabel = indicator.derived
+      ? `derived:${indicator.derived.kind}:${indicator.sourceCode}`
+      : indicator.sdmx
+        ? `imf-sdmx:${indicator.sdmx.dataflow}:${indicator.sourceCode}`
+        : `${indicator.source}:${indicator.sourceCode}`
     process.stdout.write(`  ${indicator.id} (${sourceLabel}) ... `)
 
     let result
-    if (indicator.source === 'worldbank') {
+    if (indicator.derived?.kind === 'pct_gdp') {
+      result = await fetchDerivedPctGdpSeries(indicator, countries, app, series)
+    } else if (indicator.source === 'worldbank') {
       result = await fetchWorldBankSeries(indicator, countries, startYear)
     } else if (indicator.source === 'imf' && indicator.sdmx) {
       result = await fetchImfSdmxSeries(indicator, countries, app)
@@ -482,7 +679,7 @@ async function main() {
     indicatorMeta[indicator.id] = {
       officialName: result.officialName,
       lastUpdated: result.lastUpdated,
-      source: indicator.sdmx ? 'imf-sdmx' : indicator.source,
+      source: indicator.derived ? 'imf-sdmx' : indicator.sdmx ? 'imf-sdmx' : indicator.source,
       sourceCode: indicator.sourceCode,
       frequency: indicatorFrequency(indicator),
     }

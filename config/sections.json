@@ -14,10 +14,10 @@
       "id": "imf-high-frequency",
       "label": "IMF Quarterly & Monthly",
       "title": "IMF higher-frequency external balances",
-      "description": "Quarterly current account balances from IMF Balance of Payments (BOP) and monthly goods trade balances from IMF IMTS. Each country shows its actual latest reported quarter or month; missing periods are omitted.",
-      "indicatorIds": ["ca_usd_q", "tb_goods_usd_m"],
-      "defaultIndicatorId": "ca_usd_q",
-      "kpiIndicatorId": "ca_usd_q",
+      "description": "Quarterly current account and monthly goods trade balances from IMF, in USD and as a share of GDP. Where quarterly GDP or the exchange rate is missing, GDP is interpolated or carried forward so the % of GDP view can continue through the latest trade or current-account period.",
+      "indicatorIds": ["ca_pct_gdp_q", "ca_usd_q", "tb_goods_pct_gdp_m", "tb_goods_usd_m"],
+      "defaultIndicatorId": "ca_pct_gdp_q",
+      "kpiIndicatorId": "ca_pct_gdp_q",
       "enabled": true
     }
   ]
