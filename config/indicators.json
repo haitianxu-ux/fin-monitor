@@ -1,0 +1,72 @@
+{
+  "indicators": [
+    {
+      "id": "ca_pct_gdp",
+      "label": "Current Account Balance",
+      "shortLabel": "CA % GDP",
+      "description": "Current account balance as a share of GDP. Negative values are deficits.",
+      "source": "worldbank",
+      "sourceCode": "BN.CAB.XOKA.GD.ZS",
+      "sourceName": "World Bank Open Data",
+      "unit": "percent_gdp",
+      "unitLabel": "% of GDP",
+      "decimals": 2,
+      "higherIsBetter": true,
+      "zeroLine": true,
+      "watchThreshold": {
+        "value": -3,
+        "label": "-3% GDP deficit watch",
+        "direction": "below"
+      }
+    },
+    {
+      "id": "ca_usd",
+      "label": "Current Account Balance",
+      "shortLabel": "CA USD bn",
+      "description": "Current account balance in current US dollars.",
+      "source": "worldbank",
+      "sourceCode": "BN.CAB.XOKA.CD",
+      "sourceName": "World Bank Open Data",
+      "unit": "usd",
+      "unitLabel": "USD billions",
+      "decimals": 1,
+      "scale": 0.000000001,
+      "higherIsBetter": true,
+      "zeroLine": true
+    },
+    {
+      "id": "tb_pct_gdp",
+      "label": "Trade Balance — Goods & Services",
+      "shortLabel": "Trade % GDP",
+      "description": "External balance on goods and services as a share of GDP.",
+      "source": "worldbank",
+      "sourceCode": "NE.RSB.GNFS.ZS",
+      "sourceName": "World Bank Open Data",
+      "unit": "percent_gdp",
+      "unitLabel": "% of GDP",
+      "decimals": 2,
+      "higherIsBetter": true,
+      "zeroLine": true,
+      "watchThreshold": {
+        "value": -3,
+        "label": "-3% GDP deficit watch",
+        "direction": "below"
+      }
+    },
+    {
+      "id": "tb_usd",
+      "label": "Trade Balance — Goods & Services",
+      "shortLabel": "Trade USD bn",
+      "description": "External balance on goods and services in current US dollars.",
+      "source": "worldbank",
+      "sourceCode": "NE.RSB.GNFS.CD",
+      "sourceName": "World Bank Open Data",
+      "unit": "usd",
+      "unitLabel": "USD billions",
+      "decimals": 1,
+      "scale": 0.000000001,
+      "higherIsBetter": true,
+      "zeroLine": true
+    }
+  ]
+}
