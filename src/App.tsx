@@ -158,17 +158,19 @@ export default function App() {
       </header>
 
       <main className="page">
-        <nav className="section-nav" aria-label="Monitoring sections">
-          {sections.map((item) => (
-            <button
-              key={item.id}
-              className={`section-tab ${item.id === section.id ? 'active' : ''}`}
-              onClick={() => setSectionId(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        {sections.length > 1 ? (
+          <nav className="section-nav" aria-label="Monitoring sections">
+            {sections.map((item) => (
+              <button
+                key={item.id}
+                className={`section-tab ${item.id === section.id ? 'active' : ''}`}
+                onClick={() => setSectionId(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        ) : null}
 
         <p className="section-copy">{section.description}</p>
 
