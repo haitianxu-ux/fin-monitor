@@ -12,7 +12,14 @@
       "name": "IMF DataMapper",
       "homepage": "https://www.imf.org/external/datamapper/",
       "api": "https://www.imf.org/external/datamapper/api/v1/",
-      "notes": "Optional secondary source. Add an indicator with source \"imf\" to fetch from DataMapper."
+      "notes": "Annual WEO-style indicators. Add an indicator with source \"imf\" and no sdmx block to fetch from DataMapper."
+    },
+    {
+      "id": "imf-sdmx",
+      "name": "IMF SDMX API",
+      "homepage": "https://data.imf.org/",
+      "api": "https://api.imf.org/external/sdmx/3.0/",
+      "notes": "Keyless SDMX 3.0 API for quarterly BOP and monthly IMTS series. Legacy dataservices.imf.org is retired."
     }
   ]
 }

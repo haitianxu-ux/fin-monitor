@@ -1,5 +1,6 @@
 import type { CountryConfig, IndicatorConfig } from '../types'
 import { formatScaledValue } from '../lib/format'
+import { formatPeriod, frequencyLabel } from '../lib/period'
 
 interface TooltipEntry {
   dataKey?: string | number
@@ -34,7 +35,9 @@ export function ChartTooltip({ active, payload, label, countries, indicator }: C
 
   return (
     <div className="tooltip">
-      <h3>{label}</h3>
+      <h3>
+        {formatPeriod(label)} · {frequencyLabel(indicator.frequency)}
+      </h3>
       {rows.map((row) => (
         <div className="tooltip-row" key={row.iso3}>
           <span>

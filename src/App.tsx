@@ -5,14 +5,19 @@ import { TrajectoryChart } from './components/TrajectoryChart'
 import {
   appConfig,
   countries,
+  defaultWindowIdForFrequency,
+  frequencyOf,
   indicatorById,
   regionLabel,
   sectionById,
   sections,
+  sourceById,
   sources,
+  windowsForFrequency,
 } from './lib/config'
 import { formatTimestamp } from './lib/format'
-import { chartRows, yearsInWindow } from './lib/series'
+import { changeLabel, frequencyLabel } from './lib/period'
+import { chartRows, periodsInWindow } from './lib/series'
 import type { DashboardData, SortDir, SortKey } from './types'
 
 const defaultSection = sectionById[appConfig.defaultSectionId] || sections[0]
@@ -47,16 +52,30 @@ export default function App() {
   }, [section.defaultIndicatorId])
 
   const indicator = indicatorById[indicatorId] || indicatorById[section.defaultIndicatorId]
+  const frequency = frequencyOf(indicator)
+  const timeWindows = windowsForFrequency(frequency)
+
+  useEffect(() => {
+    const allowed = new Set(timeWindows.map((window) => window.id))
+    if (!allowed.has(timeWindowId)) {
+      setTimeWindowId(defaultWindowIdForFrequency(frequency))
+    }
+  }, [frequency, timeWindowId, timeWindows])
+
   const visibleCountries = useMemo(() => {
     const inRegion = regionId === 'all' ? countries : countries.filter((country) => country.region === regionId)
     return inRegion.filter((country) => selected.includes(country.iso3))
   }, [regionId, selected])
 
   const regionCountries = regionId === 'all' ? countries : countries.filter((country) => country.region === regionId)
-  const timeWindow = appConfig.timeWindows.find((window) => window.id === timeWindowId) || appConfig.timeWindows.at(-1)!
+  const timeWindow =
+    timeWindows.find((window) => window.id === timeWindowId) ||
+    timeWindows.find((window) => window.id === defaultWindowIdForFrequency(frequency)) ||
+    timeWindows.at(-1)!
   const seriesForIndicator = data?.series[indicator.id] || {}
-  const years = yearsInWindow(seriesForIndicator, timeWindow.years)
-  const rows = chartRows(visibleCountries, seriesForIndicator, years)
+  const windowCount = timeWindow.count ?? timeWindow.years ?? null
+  const periods = periodsInWindow(seriesForIndicator, windowCount)
+  const rows = chartRows(visibleCountries, seriesForIndicator, periods)
   const latest = data?.latest[indicator.id] || {}
 
   function toggleCountry(iso3: string) {
@@ -97,14 +116,19 @@ export default function App() {
       <div className="status-screen">
         <div className="status-card">
           <h1>Loading macro dashboard</h1>
-          <p>Reading the latest static World Bank extract…</p>
+          <p>Reading the latest static World Bank and IMF extract…</p>
         </div>
       </div>
     )
   }
 
   const worldBankUpdated = data.meta.sourceUpdates.worldbank
+  const imfUpdated = data.meta.sourceUpdates['imf-sdmx'] || data.meta.sourceUpdates.imf
   const sectionIndicators = section.indicatorIds.map((id) => indicatorById[id]).filter(Boolean)
+  const indicatorSource =
+    sourceById[indicator.source === 'imf' && indicator.sdmx ? 'imf-sdmx' : indicator.source] ||
+    sourceById[indicator.source]
+  const sourceUpdate = data.meta.indicatorMeta[indicator.id]?.lastUpdated
 
   return (
     <div className="app-shell">
@@ -118,10 +142,15 @@ export default function App() {
           <div className="meta-stack">
             <strong>Last refreshed {formatTimestamp(data.meta.fetchedAt)}</strong>
             World Bank WDI update {worldBankUpdated || 'n/a'}
+            <div>IMF SDMX update {imfUpdated ? imfUpdated.slice(0, 10) : 'n/a'}</div>
             <div>
-              Source:{' '}
+              Sources:{' '}
               <a href="https://data.worldbank.org/" target="_blank" rel="noreferrer">
                 World Bank Open Data
+              </a>
+              {' · '}
+              <a href="https://data.imf.org/" target="_blank" rel="noreferrer">
+                IMF Data
               </a>
             </div>
           </div>
@@ -152,6 +181,12 @@ export default function App() {
               <p>
                 {indicator.label} ({indicator.unitLabel}) · {indicator.sourceCode}
               </p>
+              <div className="meta-pills">
+                <span className="pill">{frequencyLabel(frequency)}</span>
+                <span className="pill">{indicator.unitLabel}</span>
+                <span className="pill">{indicator.sourceName}</span>
+                {sourceUpdate ? <span className="pill">Updated {sourceUpdate.slice(0, 10)}</span> : null}
+              </div>
             </div>
           </div>
 
@@ -170,7 +205,7 @@ export default function App() {
             </div>
             <div className="toolbar-group">
               <span className="toolbar-label">Window</span>
-              {appConfig.timeWindows.map((window) => (
+              {timeWindows.map((window) => (
                 <button
                   key={window.id}
                   className={`chip ${window.id === timeWindow.id ? 'active' : ''}`}
@@ -252,7 +287,8 @@ export default function App() {
             <div>
               <h2>Latest snapshot</h2>
               <p>
-                Sort by latest value or year-on-year change. Rows highlighted in amber breach the watch threshold.
+                Each row shows that country&apos;s latest reported period. Sort by latest value or{' '}
+                {changeLabel(frequency).toLowerCase()} change. Rows highlighted in amber breach the watch threshold.
                 {indicator.unit === 'usd' ? ' USD figures are shown in billions.' : ''}
               </p>
             </div>
@@ -272,8 +308,8 @@ export default function App() {
       <footer className="footer">
         <div className="footer-inner">
           <div>
-            Data: {sources.map((source) => source.name).join(' · ')}. Indicators currently use World Bank series{' '}
-            {sectionIndicators.map((item) => item.sourceCode).join(', ')}.
+            Data: {sources.map((source) => source.name).join(' · ')}. {indicatorSource?.name || indicator.sourceName}{' '}
+            {frequencyLabel(frequency).toLowerCase()} series {sectionIndicators.map((item) => item.sourceCode).join(', ')}.
           </div>
           <div>
             {regionLabel[regionId] || 'All regions'} · {visibleCountries.length} plotted · fetched{' '}

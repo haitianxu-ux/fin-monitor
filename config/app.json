@@ -6,12 +6,37 @@
   "startYear": 2000,
   "defaultSectionId": "external-balances",
   "timeWindows": [
-    { "id": "5y", "label": "5Y", "years": 5 },
-    { "id": "10y", "label": "10Y", "years": 10 },
-    { "id": "20y", "label": "20Y", "years": 20 },
-    { "id": "all", "label": "All", "years": null }
+    { "id": "5y", "label": "5Y", "years": 5, "count": 5 },
+    { "id": "10y", "label": "10Y", "years": 10, "count": 10 },
+    { "id": "20y", "label": "20Y", "years": 20, "count": 20 },
+    { "id": "all", "label": "All", "years": null, "count": null }
   ],
+  "timeWindowsByFrequency": {
+    "annual": [
+      { "id": "5y", "label": "5Y", "years": 5, "count": 5 },
+      { "id": "10y", "label": "10Y", "years": 10, "count": 10 },
+      { "id": "20y", "label": "20Y", "years": 20, "count": 20 },
+      { "id": "all", "label": "All", "years": null, "count": null }
+    ],
+    "quarterly": [
+      { "id": "1y", "label": "1Y", "count": 4 },
+      { "id": "3y", "label": "3Y", "count": 12 },
+      { "id": "5y", "label": "5Y", "count": 20 },
+      { "id": "all", "label": "All", "count": null }
+    ],
+    "monthly": [
+      { "id": "1y", "label": "1Y", "count": 12 },
+      { "id": "3y", "label": "3Y", "count": 36 },
+      { "id": "5y", "label": "5Y", "count": 60 },
+      { "id": "all", "label": "All", "count": null }
+    ]
+  },
   "defaultTimeWindowId": "all",
+  "defaultTimeWindowIdByFrequency": {
+    "annual": "all",
+    "quarterly": "5y",
+    "monthly": "3y"
+  },
   "regions": [
     { "id": "em-asia", "label": "EM Asia" },
     { "id": "latam", "label": "LatAm" },

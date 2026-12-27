@@ -33,7 +33,7 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Fetch latest macro data
+      - name: Fetch latest World Bank and IMF macro data
         id: fetch
         continue-on-error: true
         run: npm run fetch
