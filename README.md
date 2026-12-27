@@ -32,10 +32,12 @@ Default country set, grouped by region:
 
 | Dashboard id | Series | Dataset / key | Frequency |
 | --- | --- | --- | --- |
+| `ca_pct_gdp_q` | Current account balance (% of GDP) | IMF BOP CA / IMF quarterly GDP in USD | Quarterly, from 2015-Q1 |
 | `ca_usd_q` | Current account balance (USD) | IMF BOP `NETCD_T.CAB.USD.Q` | Quarterly, from 2015-Q1 |
+| `tb_goods_pct_gdp_m` | Goods trade balance (% of GDP) | IMF IMTS trade / monthly GDP | Monthly, from 2018-M01 |
 | `tb_goods_usd_m` | Goods trade balance (USD) | IMF IMTS `TBG_USD.G001.M` | Monthly, from 2018-M01 |
 
-The UI includes a multi-country trajectory chart (indicator switch, region presets, country toggles, frequency-aware windows, zero line, optional −3% GDP watch line), KPI cards, and a sortable latest-snapshot table with sparklines. Each country shows its actual latest reported period (`2025`, `2026-Q2`, or `2026-08`). Missing quarters or months are omitted rather than filled.
+The UI includes a multi-country trajectory chart (indicator switch, region presets, country toggles, frequency-aware windows, zero line, optional −3% GDP watch line), KPI cards, and a sortable latest-snapshot table with sparklines. Each country shows its actual latest reported period (`2025`, `2026-Q2`, or `2026-08`). Missing current-account or trade quarters/months are omitted rather than filled.
 
 Time windows:
 
@@ -212,7 +214,8 @@ The published site URL is `https://haitianxu-ux.github.io/fin-monitor/`.
 - Annual World Bank observations run from 2000 through the latest available year.
 - IMF quarterly current account balances run from 2015-Q1 through the latest reported quarter for each country.
 - IMF monthly goods trade balances run from 2018-M01 through the latest reported month for each country.
-- Missing observations are omitted rather than filled or interpolated.
+- Missing current-account and trade observations are omitted rather than filled.
+- IMF % of GDP series convert quarterly GDP to USD with the IMF period-average exchange rate. Missing GDP or FX periods are linearly interpolated when both neighbors exist, otherwise carried forward. Vietnam has no IMF quarterly GDP, so annual World Bank GDP is spread evenly across quarters; monthly GDP is one-third of quarterly GDP. Estimated % of GDP readings are marked in the snapshot table.
 - Snapshot changes are year-on-year: previous year, same quarter last year, or same month last year.
 - USD values are stored in raw dollars and displayed in billions.
 - IMF SDMX `OBS_VALUE` fields are already in US dollars; `SCALE=6` is publication metadata and is not applied again.

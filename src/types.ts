@@ -52,6 +52,12 @@ export interface SdmxIndicatorConfig {
   sampleKey?: string
 }
 
+export interface DerivedIndicatorConfig {
+  kind: 'pct_gdp'
+  numeratorId: string
+  gdpFrequency: 'quarterly' | 'monthly'
+}
+
 export interface IndicatorConfig {
   id: string
   label: string
@@ -71,6 +77,7 @@ export interface IndicatorConfig {
   watchThreshold?: WatchThreshold
   enabled?: boolean
   sdmx?: SdmxIndicatorConfig
+  derived?: DerivedIndicatorConfig
 }
 
 export interface SectionConfig {
@@ -96,6 +103,8 @@ export interface SeriesPoint {
   period?: string
   year?: number
   value: number
+  estimated?: boolean
+  gdpMethod?: string
 }
 
 export interface LatestObservation {
@@ -106,6 +115,8 @@ export interface LatestObservation {
   previousYear: number | null
   previousValue: number | null
   yoyChange: number | null
+  estimated?: boolean
+  gdpMethod?: string | null
 }
 
 export interface DashboardData {

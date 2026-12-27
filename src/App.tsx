@@ -186,7 +186,15 @@ export default function App() {
                 <span className="pill">{indicator.unitLabel}</span>
                 <span className="pill">{indicator.sourceName}</span>
                 {sourceUpdate ? <span className="pill">Updated {sourceUpdate.slice(0, 10)}</span> : null}
+                {indicator.derived?.kind === 'pct_gdp' ? <span className="pill">GDP gaps interpolated</span> : null}
               </div>
+              {indicator.derived?.kind === 'pct_gdp' ? (
+                <p>
+                  % of GDP uses IMF quarterly GDP converted to USD. Missing GDP or exchange-rate periods are
+                  interpolated or carried forward; Vietnam uses annual World Bank GDP spread across quarters and months.
+                  Estimated latest readings are marked est. in the snapshot table.
+                </p>
+              ) : null}
             </div>
           </div>
 

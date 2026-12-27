@@ -121,6 +121,58 @@
         "sampleCountry": "CHN",
         "sampleKey": "CHN.TBG_USD.G001.M"
       }
+    },
+    {
+      "id": "ca_pct_gdp_q",
+      "label": "Current Account Balance",
+      "shortLabel": "CA % GDP · Q",
+      "description": "Quarterly current account balance as a share of quarterly GDP. GDP is IMF nominal quarterly GDP converted to USD; missing GDP or exchange-rate quarters are interpolated or carried forward.",
+      "source": "imf",
+      "sourceCode": "BOP.CAB / QNEA.B1GQ",
+      "sourceName": "IMF BOP, QNEA, ER",
+      "frequency": "quarterly",
+      "startPeriod": "2015-Q1",
+      "unit": "percent_gdp",
+      "unitLabel": "% of GDP",
+      "decimals": 2,
+      "higherIsBetter": true,
+      "zeroLine": true,
+      "watchThreshold": {
+        "value": -3,
+        "label": "-3% GDP deficit watch",
+        "direction": "below"
+      },
+      "derived": {
+        "kind": "pct_gdp",
+        "numeratorId": "ca_usd_q",
+        "gdpFrequency": "quarterly"
+      }
+    },
+    {
+      "id": "tb_goods_pct_gdp_m",
+      "label": "Goods Trade Balance",
+      "shortLabel": "Goods trade % GDP · M",
+      "description": "Monthly goods trade balance as a share of monthly GDP. Monthly GDP is one-third of quarterly GDP; missing GDP or exchange-rate periods are interpolated or carried forward.",
+      "source": "imf",
+      "sourceCode": "IMTS.TBG / QNEA.B1GQ",
+      "sourceName": "IMF IMTS, QNEA, ER",
+      "frequency": "monthly",
+      "startPeriod": "2018-M01",
+      "unit": "percent_gdp",
+      "unitLabel": "% of GDP",
+      "decimals": 2,
+      "higherIsBetter": true,
+      "zeroLine": true,
+      "watchThreshold": {
+        "value": -3,
+        "label": "-3% GDP deficit watch",
+        "direction": "below"
+      },
+      "derived": {
+        "kind": "pct_gdp",
+        "numeratorId": "tb_goods_usd_m",
+        "gdpFrequency": "monthly"
+      }
     }
   ]
 }
