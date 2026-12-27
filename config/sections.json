@@ -1,0 +1,14 @@
+{
+  "sections": [
+    {
+      "id": "external-balances",
+      "label": "External Balances",
+      "title": "External Balances",
+      "description": "Current account and goods-and-services trade balances for major emerging markets, 2000 to the latest World Bank observation.",
+      "indicatorIds": ["ca_pct_gdp", "ca_usd", "tb_pct_gdp", "tb_usd"],
+      "defaultIndicatorId": "ca_pct_gdp",
+      "kpiIndicatorId": "ca_pct_gdp",
+      "enabled": true
+    }
+  ]
+}

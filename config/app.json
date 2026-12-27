@@ -1,0 +1,20 @@
+{
+  "title": "EM Macro Monitor",
+  "subtitle": "External balances of major emerging markets",
+  "siteUrl": "https://haitianxu-ux.github.io/fin-monitor/",
+  "repository": "https://github.com/haitianxu-ux/fin-monitor",
+  "startYear": 2000,
+  "defaultSectionId": "external-balances",
+  "timeWindows": [
+    { "id": "5y", "label": "5Y", "years": 5 },
+    { "id": "10y", "label": "10Y", "years": 10 },
+    { "id": "20y", "label": "20Y", "years": 20 },
+    { "id": "all", "label": "All", "years": null }
+  ],
+  "defaultTimeWindowId": "all",
+  "regions": [
+    { "id": "em-asia", "label": "EM Asia" },
+    { "id": "latam", "label": "LatAm" },
+    { "id": "emea", "label": "EMEA" }
+  ]
+}

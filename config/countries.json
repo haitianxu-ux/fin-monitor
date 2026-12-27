@@ -1,0 +1,18 @@
+{
+  "countries": [
+    { "iso3": "CHN", "iso2": "CN", "name": "China", "shortName": "China", "region": "em-asia", "color": "#C2410C", "enabled": true },
+    { "iso3": "IND", "iso2": "IN", "name": "India", "shortName": "India", "region": "em-asia", "color": "#D97706", "enabled": true },
+    { "iso3": "IDN", "iso2": "ID", "name": "Indonesia", "shortName": "Indonesia", "region": "em-asia", "color": "#CA8A04", "enabled": true },
+    { "iso3": "THA", "iso2": "TH", "name": "Thailand", "shortName": "Thailand", "region": "em-asia", "color": "#0F766E", "enabled": true },
+    { "iso3": "PHL", "iso2": "PH", "name": "Philippines", "shortName": "Philippines", "region": "em-asia", "color": "#0369A1", "enabled": true },
+    { "iso3": "MYS", "iso2": "MY", "name": "Malaysia", "shortName": "Malaysia", "region": "em-asia", "color": "#6D28D9", "enabled": true },
+    { "iso3": "VNM", "iso2": "VN", "name": "Vietnam", "shortName": "Vietnam", "region": "em-asia", "color": "#BE185D", "enabled": true },
+    { "iso3": "BRA", "iso2": "BR", "name": "Brazil", "shortName": "Brazil", "region": "latam", "color": "#15803D", "enabled": true },
+    { "iso3": "MEX", "iso2": "MX", "name": "Mexico", "shortName": "Mexico", "region": "latam", "color": "#0E7490", "enabled": true },
+    { "iso3": "CHL", "iso2": "CL", "name": "Chile", "shortName": "Chile", "region": "latam", "color": "#B45309", "enabled": true },
+    { "iso3": "COL", "iso2": "CO", "name": "Colombia", "shortName": "Colombia", "region": "latam", "color": "#7C3AED", "enabled": true },
+    { "iso3": "TUR", "iso2": "TR", "name": "Turkey", "shortName": "Turkey", "region": "emea", "color": "#BE123C", "enabled": true },
+    { "iso3": "ZAF", "iso2": "ZA", "name": "South Africa", "shortName": "S. Africa", "region": "emea", "color": "#3F6212", "enabled": true },
+    { "iso3": "POL", "iso2": "PL", "name": "Poland", "shortName": "Poland", "region": "emea", "color": "#1D4ED8", "enabled": true }
+  ]
+}
