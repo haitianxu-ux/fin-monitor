@@ -6,7 +6,8 @@
  * public/data/dashboard.json for the static site.
  *
  * Adding a country or World Bank / IMF indicator is a config change plus
- * `npm run fetch`.
+ * `npm run fetch`. Quarterly and monthly IMF series use the keyless SDMX 3.0
+ * API and are declared with an `sdmx` block on the indicator.
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -19,8 +20,11 @@ const outDir = path.join(rootDir, 'public', 'data')
 const outFile = path.join(outDir, 'dashboard.json')
 
 const WB_BASE = 'https://api.worldbank.org/v2'
-const IMF_BASE = 'https://www.imf.org/external/datamapper/api/v1'
+const IMF_DATAMAPPER_BASE = 'https://www.imf.org/external/datamapper/api/v1'
+const IMF_SDMX3_BASE = 'https://api.imf.org/external/sdmx/3.0'
+const IMF_SDMX21_BASE = 'https://api.imf.org/external/sdmx/2.1'
 const USER_AGENT = 'fin-monitor/1.0 (GitHub Pages dashboard; educational use)'
+const IMF_REQUEST_GAP_MS = 350
 
 async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, 'utf8'))
@@ -30,25 +34,49 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-async function fetchJson(url, { retries = 4 } = {}) {
+function retryWaitMs(attempt, response) {
+  const retryAfter = response?.headers?.get?.('retry-after')
+  if (retryAfter) {
+    const seconds = Number(retryAfter)
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds * 1000, 30000)
+  }
+  return Math.min(500 * 2 ** (attempt - 1), 16000)
+}
+
+async function fetchResponse(url, { retries = 5, accept = 'application/json' } = {}) {
   let lastError
   for (let attempt = 1; attempt <= retries; attempt += 1) {
+    let response
     try {
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      response = await fetch(url, {
+        headers: { Accept: accept, 'User-Agent': USER_AGENT },
       })
+      if (response.status === 429 || response.status >= 500) {
+        throw new Error(`HTTP ${response.status} for ${url}`)
+      }
       if (!response.ok) {
         throw new Error(`HTTP ${response.status} for ${url}`)
       }
-      return await response.json()
+      return response
     } catch (error) {
       lastError = error
-      const wait = 500 * 2 ** (attempt - 1)
-      console.warn(`  retry ${attempt}/${retries} after error: ${error.message}`)
+      if (attempt === retries) break
+      const wait = retryWaitMs(attempt, response)
+      console.warn(`  retry ${attempt}/${retries} after error: ${error.message}; waiting ${wait}ms`)
       await sleep(wait)
     }
   }
   throw lastError
+}
+
+async function fetchJson(url, options) {
+  const response = await fetchResponse(url, options)
+  return response.json()
+}
+
+async function fetchText(url, options) {
+  const response = await fetchResponse(url, options)
+  return response.text()
 }
 
 function enabledCountries(countriesConfig) {
@@ -57,6 +85,113 @@ function enabledCountries(countriesConfig) {
 
 function enabledIndicators(indicatorsConfig) {
   return indicatorsConfig.indicators.filter((indicator) => indicator.enabled !== false)
+}
+
+function indicatorFrequency(indicator) {
+  return indicator.frequency || 'annual'
+}
+
+function parseCsv(text) {
+  const rows = []
+  let row = []
+  let field = ''
+  let inQuotes = false
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i]
+    if (inQuotes) {
+      if (char === '"') {
+        if (text[i + 1] === '"') {
+          field += '"'
+          i += 1
+        } else {
+          inQuotes = false
+        }
+      } else {
+        field += char
+      }
+      continue
+    }
+    if (char === '"') {
+      inQuotes = true
+    } else if (char === ',') {
+      row.push(field)
+      field = ''
+    } else if (char === '\n') {
+      row.push(field)
+      rows.push(row)
+      row = []
+      field = ''
+    } else if (char !== '\r') {
+      field += char
+    }
+  }
+  if (field.length || row.length) {
+    row.push(field)
+    rows.push(row)
+  }
+  if (!rows.length) return []
+  const headers = rows[0]
+  return rows.slice(1).filter((values) => values.some((value) => value !== '')).map((values) => {
+    const record = {}
+    headers.forEach((header, index) => {
+      record[header] = values[index] ?? ''
+    })
+    return record
+  })
+}
+
+function normalizePeriod(raw, frequency) {
+  if (!raw) return null
+  if (frequency === 'monthly') {
+    const match = String(raw).match(/^(\d{4})-M(\d{2})$/) || String(raw).match(/^(\d{4})-(\d{2})$/)
+    return match ? `${match[1]}-${match[2]}` : null
+  }
+  if (frequency === 'quarterly') {
+    const match = String(raw).match(/^(\d{4})-Q([1-4])$/)
+    return match ? `${match[1]}-Q${match[2]}` : null
+  }
+  const year = Number(String(raw).slice(0, 4))
+  return Number.isFinite(year) ? String(year) : null
+}
+
+function periodYear(period) {
+  const year = Number(String(period).slice(0, 4))
+  return Number.isFinite(year) ? year : null
+}
+
+function comparePeriods(a, b) {
+  return periodIndex(a) - periodIndex(b)
+}
+
+function periodIndex(period) {
+  const quarter = String(period).match(/^(\d{4})-Q([1-4])$/)
+  if (quarter) return Number(quarter[1]) * 4 + Number(quarter[2]) - 1
+  const month = String(period).match(/^(\d{4})-(\d{2})$/)
+  if (month) return Number(month[1]) * 12 + Number(month[2]) - 1
+  return Number(String(period).slice(0, 4)) || 0
+}
+
+function samePeriodLastYear(period, frequency) {
+  if (frequency === 'annual') return String(Number(period) - 1)
+  if (frequency === 'quarterly') {
+    const match = String(period).match(/^(\d{4})-Q([1-4])$/)
+    return match ? `${Number(match[1]) - 1}-Q${match[2]}` : null
+  }
+  const match = String(period).match(/^(\d{4})-(\d{2})$/)
+  return match ? `${Number(match[1]) - 1}-${match[2]}` : null
+}
+
+function startPeriodFor(indicator, app) {
+  if (indicator.startPeriod) return indicator.startPeriod
+  const frequency = indicatorFrequency(indicator)
+  if (frequency === 'quarterly') return `${app.startYear || 2000}-Q1`
+  if (frequency === 'monthly') return `${app.startYear || 2000}-M01`
+  return String(app.startYear || 2000)
+}
+
+function periodOnOrAfter(period, startPeriod, frequency) {
+  const start = normalizePeriod(startPeriod, frequency) || startPeriod
+  return comparePeriods(period, start) >= 0
 }
 
 async function fetchWorldBankSeries(indicator, countries, startYear) {
@@ -89,21 +224,21 @@ async function fetchWorldBankSeries(indicator, countries, startYear) {
       if (!iso3 || !(iso3 in series) || row.value == null) continue
       const year = Number(row.date)
       if (!Number.isFinite(year) || year < startYear) continue
-      series[iso3].push({ year, value: Number(row.value) })
+      series[iso3].push({ period: String(year), year, value: Number(row.value) })
       if (row.indicator?.value) sourceName = row.indicator.value
     }
     page += 1
   }
 
   for (const iso3 of Object.keys(series)) {
-    series[iso3].sort((a, b) => a.year - b.year)
+    series[iso3].sort((a, b) => comparePeriods(a.period, b.period))
   }
 
   return { series, lastUpdated, officialName: sourceName }
 }
 
 async function fetchImfSeries(indicator, countries, startYear) {
-  const url = `${IMF_BASE}/${indicator.sourceCode}`
+  const url = `${IMF_DATAMAPPER_BASE}/${indicator.sourceCode}`
   const payload = await fetchJson(url)
   const values = payload?.values?.[indicator.sourceCode]
   if (!values || typeof values !== 'object') {
@@ -114,9 +249,13 @@ async function fetchImfSeries(indicator, countries, startYear) {
   for (const country of countries) {
     const countrySeries = values[country.iso3] || values[country.iso2] || {}
     series[country.iso3] = Object.entries(countrySeries)
-      .map(([year, value]) => ({ year: Number(year), value: Number(value) }))
+      .map(([year, value]) => ({
+        period: String(year),
+        year: Number(year),
+        value: Number(value),
+      }))
       .filter((point) => Number.isFinite(point.year) && point.year >= startYear && Number.isFinite(point.value))
-      .sort((a, b) => a.year - b.year)
+      .sort((a, b) => comparePeriods(a.period, b.period))
   }
 
   return {
@@ -126,21 +265,134 @@ async function fetchImfSeries(indicator, countries, startYear) {
   }
 }
 
+function sdmxTimeFilter(startPeriod, frequency) {
+  const normalized =
+    frequency === 'monthly' && /^\d{4}-\d{2}$/.test(startPeriod)
+      ? `${startPeriod.slice(0, 4)}-M${startPeriod.slice(5)}`
+      : startPeriod
+  return `c%5BTIME_PERIOD%5D=ge:${encodeURIComponent(normalized)}`
+}
+
+function sdmxDataUrl(sdmx, key, startPeriod, frequency) {
+  const version = sdmx.version || '~'
+  return (
+    `${IMF_SDMX3_BASE}/data/dataflow/${sdmx.agency}/${sdmx.dataflow}/${version}/${key}` +
+    `?${sdmxTimeFilter(startPeriod, frequency)}`
+  )
+}
+
+function ingestSdmxCsv(csvText, countries, frequency, startPeriod) {
+  const records = parseCsv(csvText)
+  const series = Object.fromEntries(countries.map((country) => [country.iso3, []]))
+  const seen = Object.fromEntries(countries.map((country) => [country.iso3, new Set()]))
+
+  for (const row of records) {
+    const iso3 = row.COUNTRY
+    if (!iso3 || !(iso3 in series)) continue
+    if (row.OBS_VALUE == null || row.OBS_VALUE === '') continue
+    const value = Number(row.OBS_VALUE)
+    if (!Number.isFinite(value)) continue
+    const period = normalizePeriod(row.TIME_PERIOD, frequency)
+    if (!period || !periodOnOrAfter(period, startPeriod, frequency)) continue
+    if (seen[iso3].has(period)) continue
+    seen[iso3].add(period)
+    series[iso3].push({
+      period,
+      year: periodYear(period),
+      value,
+    })
+  }
+
+  for (const iso3 of Object.keys(series)) {
+    series[iso3].sort((a, b) => comparePeriods(a.period, b.period))
+  }
+  return series
+}
+
+async function fetchSdmxCsv(url) {
+  return fetchText(url, { accept: 'text/csv', retries: 5 })
+}
+
+async function fetchImfSdmxLastUpdated(indicator) {
+  const sdmx = indicator.sdmx
+  if (!sdmx?.sampleKey) return null
+  const url =
+    `${IMF_SDMX21_BASE}/data/${sdmx.agency},${sdmx.dataflow},latest/${sdmx.sampleKey}` +
+    `?startPeriod=${encodeURIComponent(indicator.startPeriod || '2020')}`
+  try {
+    const csvText = await fetchSdmxCsv(url)
+    const rows = parseCsv(csvText)
+    const stamp = rows.find((row) => row.UPDATE_DATE)?.UPDATE_DATE || rows.find((row) => row.PUBLICATION_DATE)?.PUBLICATION_DATE
+    return stamp || null
+  } catch (error) {
+    console.warn(`  could not read IMF update stamp for ${indicator.id}: ${error.message}`)
+    return null
+  }
+}
+
+async function fetchImfSdmxSeries(indicator, countries, app) {
+  const sdmx = indicator.sdmx
+  if (!sdmx?.agency || !sdmx?.dataflow || !sdmx?.key) {
+    throw new Error(`${indicator.id}: IMF SDMX indicator is missing sdmx.agency, sdmx.dataflow, or sdmx.key`)
+  }
+
+  const frequency = indicatorFrequency(indicator)
+  const startPeriod = startPeriodFor(indicator, app)
+  const countryKey = countries.map((country) => country.iso3).join('+')
+  const batchKey = sdmx.key.replaceAll('{countries}', countryKey)
+  const batchUrl = sdmxDataUrl(sdmx, batchKey, startPeriod, frequency)
+
+  let series
+  try {
+    const csvText = await fetchSdmxCsv(batchUrl)
+    series = ingestSdmxCsv(csvText, countries, frequency, startPeriod)
+  } catch (error) {
+    console.warn(`  batch IMF SDMX request failed for ${indicator.id}: ${error.message}`)
+    series = Object.fromEntries(countries.map((country) => [country.iso3, []]))
+  }
+
+  const missing = countries.filter((country) => !(series[country.iso3] || []).length)
+  if (missing.length) {
+    console.warn(`  falling back to per-country IMF requests for ${missing.map((country) => country.iso3).join(', ')}`)
+    for (const country of missing) {
+      await sleep(IMF_REQUEST_GAP_MS)
+      const key = sdmx.key.replaceAll('{countries}', country.iso3)
+      const csvText = await fetchSdmxCsv(sdmxDataUrl(sdmx, key, startPeriod, frequency))
+      const countrySeries = ingestSdmxCsv(csvText, [country], frequency, startPeriod)
+      series[country.iso3] = countrySeries[country.iso3] || []
+    }
+  }
+
+  const observations = Object.values(series).reduce((sum, points) => sum + points.length, 0)
+  if (!observations) {
+    throw new Error(`${indicator.id}: IMF SDMX returned no observations`)
+  }
+
+  await sleep(IMF_REQUEST_GAP_MS)
+  const lastUpdated = await fetchImfSdmxLastUpdated(indicator)
+
+  return {
+    series,
+    lastUpdated,
+    officialName: indicator.sourceName || indicator.label,
+  }
+}
+
 function latestPoint(points) {
   return points.length ? points[points.length - 1] : null
 }
 
-function previousPoint(points, latestYear) {
-  for (let i = points.length - 1; i >= 0; i -= 1) {
-    if (points[i].year < latestYear) return points[i]
-  }
-  return null
+function previousSamePeriod(points, latestPeriod, frequency) {
+  const target = samePeriodLastYear(latestPeriod, frequency)
+  if (!target) return null
+  return points.find((point) => point.period === target) || null
 }
 
 function buildLatest(countries, indicators, seriesByIndicator) {
   const latest = {}
   for (const indicator of indicators) {
     latest[indicator.id] = {}
+    const frequency = indicatorFrequency(indicator)
     for (const country of countries) {
       const points = seriesByIndicator[indicator.id]?.[country.iso3] || []
       const current = latestPoint(points)
@@ -148,10 +400,12 @@ function buildLatest(countries, indicators, seriesByIndicator) {
         latest[indicator.id][country.iso3] = null
         continue
       }
-      const previous = previousPoint(points, current.year)
+      const previous = previousSamePeriod(points, current.period, frequency)
       latest[indicator.id][country.iso3] = {
+        period: current.period,
         year: current.year,
         value: current.value,
+        previousPeriod: previous?.period ?? null,
         previousYear: previous?.year ?? null,
         previousValue: previous?.value ?? null,
         yoyChange: previous ? current.value - previous.value : null,
@@ -163,13 +417,26 @@ function buildLatest(countries, indicators, seriesByIndicator) {
 
 function coverageReport(countries, indicators, seriesByIndicator) {
   const missing = []
+  const lags = []
   for (const indicator of indicators) {
-    for (const country of countries) {
-      const points = seriesByIndicator[indicator.id]?.[country.iso3] || []
-      if (!points.length) missing.push(`${indicator.id}/${country.iso3}`)
+    const latestPeriods = countries
+      .map((country) => {
+        const points = seriesByIndicator[indicator.id]?.[country.iso3] || []
+        return { iso3: country.iso3, period: points.at(-1)?.period || null, count: points.length }
+      })
+    const maxPeriod = latestPeriods
+      .map((row) => row.period)
+      .filter(Boolean)
+      .sort(comparePeriods)
+      .at(-1)
+    for (const row of latestPeriods) {
+      if (!row.count) missing.push(`${indicator.id}/${row.iso3}`)
+      else if (maxPeriod && row.period !== maxPeriod) {
+        lags.push(`${indicator.id}/${row.iso3} latest ${row.period} (cross-country max ${maxPeriod})`)
+      }
     }
   }
-  return missing
+  return { missing, lags }
 }
 
 async function main() {
@@ -195,10 +462,16 @@ async function main() {
   const sourceUpdates = {}
 
   for (const indicator of indicators) {
-    process.stdout.write(`  ${indicator.id} (${indicator.source}:${indicator.sourceCode}) ... `)
+    const sourceLabel = indicator.sdmx
+      ? `imf-sdmx:${indicator.sdmx.dataflow}:${indicator.sourceCode}`
+      : `${indicator.source}:${indicator.sourceCode}`
+    process.stdout.write(`  ${indicator.id} (${sourceLabel}) ... `)
+
     let result
     if (indicator.source === 'worldbank') {
       result = await fetchWorldBankSeries(indicator, countries, startYear)
+    } else if (indicator.source === 'imf' && indicator.sdmx) {
+      result = await fetchImfSdmxSeries(indicator, countries, app)
     } else if (indicator.source === 'imf') {
       result = await fetchImfSeries(indicator, countries, startYear)
     } else {
@@ -209,22 +482,34 @@ async function main() {
     indicatorMeta[indicator.id] = {
       officialName: result.officialName,
       lastUpdated: result.lastUpdated,
-      source: indicator.source,
+      source: indicator.sdmx ? 'imf-sdmx' : indicator.source,
       sourceCode: indicator.sourceCode,
+      frequency: indicatorFrequency(indicator),
     }
-    if (result.lastUpdated) sourceUpdates[indicator.source] = result.lastUpdated
+    const sourceId = indicator.sdmx ? 'imf-sdmx' : indicator.source
+    if (result.lastUpdated) {
+      const previous = sourceUpdates[sourceId]
+      sourceUpdates[sourceId] =
+        !previous || String(result.lastUpdated) > String(previous) ? result.lastUpdated : previous
+    }
 
-    const years = Object.values(result.series)
+    const periods = Object.values(result.series)
       .flat()
-      .map((point) => point.year)
-    const latestYear = years.length ? Math.max(...years) : null
+      .map((point) => point.period)
+      .filter(Boolean)
+      .sort(comparePeriods)
+    const latestPeriod = periods.length ? periods[periods.length - 1] : null
     const observations = Object.values(result.series).reduce((sum, points) => sum + points.length, 0)
-    console.log(`${observations} obs, latest ${latestYear ?? 'n/a'}`)
+    console.log(`${observations} obs, latest ${latestPeriod ?? 'n/a'}`)
   }
 
-  const missing = coverageReport(countries, indicators, series)
+  const { missing, lags } = coverageReport(countries, indicators, series)
   if (missing.length) {
     console.warn(`Warning: missing series for ${missing.join(', ')}`)
+  }
+  if (lags.length) {
+    console.warn('Coverage lags:')
+    for (const lag of lags) console.warn(`  ${lag}`)
   }
 
   const latest = buildLatest(countries, indicators, series)
@@ -249,14 +534,16 @@ async function main() {
   console.log(`Wrote ${path.relative(rootDir, outFile)} at ${fetchedAt}`)
 
   const summary = indicators.map((indicator) => {
-    const years = countries
-      .map((country) => latest[indicator.id][country.iso3]?.year)
+    const periods = countries
+      .map((country) => latest[indicator.id][country.iso3]?.period)
       .filter(Boolean)
+      .sort(comparePeriods)
     return {
       id: indicator.id,
+      frequency: indicatorFrequency(indicator),
       code: indicator.sourceCode,
-      latestMin: years.length ? Math.min(...years) : null,
-      latestMax: years.length ? Math.max(...years) : null,
+      latestMin: periods.length ? periods[0] : null,
+      latestMax: periods.length ? periods[periods.length - 1] : null,
     }
   })
   console.table(summary)

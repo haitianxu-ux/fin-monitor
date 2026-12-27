@@ -6,10 +6,13 @@ import sourcesJson from '../../config/sources.json'
 import type {
   AppConfig,
   CountryConfig,
+  Frequency,
   IndicatorConfig,
   SectionConfig,
   SourceConfig,
+  TimeWindowConfig,
 } from '../types'
+import { indicatorFrequency } from './period'
 
 export const appConfig = appJson as AppConfig
 export const countries = (countriesJson.countries as CountryConfig[]).filter(
@@ -27,3 +30,21 @@ export const countryByIso = Object.fromEntries(countries.map((country) => [count
 export const indicatorById = Object.fromEntries(indicators.map((indicator) => [indicator.id, indicator]))
 export const sectionById = Object.fromEntries(sections.map((section) => [section.id, section]))
 export const regionLabel = Object.fromEntries(appConfig.regions.map((region) => [region.id, region.label]))
+export const sourceById = Object.fromEntries(sources.map((source) => [source.id, source]))
+
+export function windowsForFrequency(frequency: Frequency): TimeWindowConfig[] {
+  return appConfig.timeWindowsByFrequency?.[frequency] || appConfig.timeWindows
+}
+
+export function defaultWindowIdForFrequency(frequency: Frequency): string {
+  return (
+    appConfig.defaultTimeWindowIdByFrequency?.[frequency] ||
+    appConfig.defaultTimeWindowId ||
+    windowsForFrequency(frequency).at(-1)?.id ||
+    'all'
+  )
+}
+
+export function frequencyOf(indicator: IndicatorConfig): Frequency {
+  return indicatorFrequency(indicator.frequency)
+}

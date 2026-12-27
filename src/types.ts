@@ -1,4 +1,5 @@
 export type RegionId = 'em-asia' | 'latam' | 'emea' | string
+export type Frequency = 'annual' | 'quarterly' | 'monthly'
 
 export interface RegionConfig {
   id: string
@@ -8,7 +9,8 @@ export interface RegionConfig {
 export interface TimeWindowConfig {
   id: string
   label: string
-  years: number | null
+  years?: number | null
+  count?: number | null
 }
 
 export interface AppConfig {
@@ -19,7 +21,9 @@ export interface AppConfig {
   startYear: number
   defaultSectionId: string
   timeWindows: TimeWindowConfig[]
+  timeWindowsByFrequency?: Partial<Record<Frequency, TimeWindowConfig[]>>
   defaultTimeWindowId: string
+  defaultTimeWindowIdByFrequency?: Partial<Record<Frequency, string>>
   regions: RegionConfig[]
 }
 
@@ -39,6 +43,15 @@ export interface WatchThreshold {
   direction: 'below' | 'above'
 }
 
+export interface SdmxIndicatorConfig {
+  agency: string
+  dataflow: string
+  version?: string
+  key: string
+  sampleCountry?: string
+  sampleKey?: string
+}
+
 export interface IndicatorConfig {
   id: string
   label: string
@@ -47,6 +60,8 @@ export interface IndicatorConfig {
   source: string
   sourceCode: string
   sourceName: string
+  frequency?: Frequency
+  startPeriod?: string
   unit: 'percent_gdp' | 'usd' | string
   unitLabel: string
   decimals: number
@@ -55,6 +70,7 @@ export interface IndicatorConfig {
   zeroLine?: boolean
   watchThreshold?: WatchThreshold
   enabled?: boolean
+  sdmx?: SdmxIndicatorConfig
 }
 
 export interface SectionConfig {
@@ -77,13 +93,16 @@ export interface SourceConfig {
 }
 
 export interface SeriesPoint {
-  year: number
+  period?: string
+  year?: number
   value: number
 }
 
 export interface LatestObservation {
+  period?: string
   year: number
   value: number
+  previousPeriod?: string | null
   previousYear: number | null
   previousValue: number | null
   yoyChange: number | null
@@ -101,6 +120,7 @@ export interface DashboardData {
         lastUpdated: string | null
         source: string
         sourceCode: string
+        frequency?: Frequency
       }
     >
     countryCount: number
@@ -111,5 +131,5 @@ export interface DashboardData {
   latest: Record<string, Record<string, LatestObservation | null>>
 }
 
-export type SortKey = 'country' | 'region' | 'year' | 'value' | 'yoy'
+export type SortKey = 'country' | 'region' | 'period' | 'year' | 'value' | 'yoy'
 export type SortDir = 'asc' | 'desc'

@@ -4,7 +4,12 @@ Emerging markets macro dashboard, published as a static site on GitHub Pages:
 
 **https://haitianxu-ux.github.io/fin-monitor/**
 
-The first monitoring view tracks **external balances** for a default set of major EM economies, using live World Bank Open Data. The project is config-driven so new countries, indicators, and monitoring tabs can be added without rewriting the UI.
+The monitoring views track **external balances** for a default set of major EM economies:
+
+- **Annual** World Bank series from 2000 through the latest available year
+- **Quarterly** IMF current account balances and **monthly** IMF goods trade balances, including 2025–2026 observations where reported
+
+The project is config-driven so new countries, indicators, frequencies, and monitoring tabs can be added without rewriting the UI.
 
 ## What it monitors
 
@@ -14,24 +19,36 @@ Default country set, grouped by region:
 - **LatAm:** Brazil, Mexico, Chile, Colombia
 - **EMEA:** Turkey, South Africa, Poland
 
-Default indicators (World Bank WDI):
+### Annual World Bank indicators
 
-| Dashboard id | Series | Code |
-| --- | --- | --- |
-| `ca_pct_gdp` | Current account balance (% of GDP) | `BN.CAB.XOKA.GD.ZS` |
-| `ca_usd` | Current account balance (USD) | `BN.CAB.XOKA.CD` |
-| `tb_pct_gdp` | Trade balance, goods & services (% of GDP) | `NE.RSB.GNFS.ZS` |
-| `tb_usd` | Trade balance, goods & services (USD) | `NE.RSB.GNFS.CD` |
+| Dashboard id | Series | Code | Frequency |
+| --- | --- | --- | --- |
+| `ca_pct_gdp` | Current account balance (% of GDP) | `BN.CAB.XOKA.GD.ZS` | Annual |
+| `ca_usd` | Current account balance (USD) | `BN.CAB.XOKA.CD` | Annual |
+| `tb_pct_gdp` | Trade balance, goods & services (% of GDP) | `NE.RSB.GNFS.ZS` | Annual |
+| `tb_usd` | Trade balance, goods & services (USD) | `NE.RSB.GNFS.CD` | Annual |
 
-The UI includes a multi-country trajectory chart (indicator switch, region presets, country toggles, 5Y/10Y/20Y/All windows, zero line, optional −3% GDP watch line), KPI cards, and a sortable latest-snapshot table with sparklines.
+### IMF higher-frequency indicators
+
+| Dashboard id | Series | Dataset / key | Frequency |
+| --- | --- | --- | --- |
+| `ca_usd_q` | Current account balance (USD) | IMF BOP `NETCD_T.CAB.USD.Q` | Quarterly, from 2015-Q1 |
+| `tb_goods_usd_m` | Goods trade balance (USD) | IMF IMTS `TBG_USD.G001.M` | Monthly, from 2018-M01 |
+
+The UI includes a multi-country trajectory chart (indicator switch, region presets, country toggles, frequency-aware windows, zero line, optional −3% GDP watch line), KPI cards, and a sortable latest-snapshot table with sparklines. Each country shows its actual latest reported period (`2025`, `2026-Q2`, or `2026-08`). Missing quarters or months are omitted rather than filled.
+
+Time windows:
+
+- Annual: 5Y / 10Y / 20Y / All
+- Quarterly and monthly: 1Y / 3Y / 5Y / All
 
 ## Architecture
 
 ```
 config/                 Declarative dashboard configuration
-  app.json              Title, regions, time windows
+  app.json              Title, regions, time windows by frequency
   countries.json        Country universe, colours, regions
-  indicators.json       Series definitions and source codes
+  indicators.json       Series definitions, source codes, frequency, SDMX keys
   sections.json         Monitoring tabs / views
   sources.json          Attribution metadata
 scripts/fetch-data.mjs  Pulls public APIs and writes static JSON
@@ -43,8 +60,11 @@ The frontend never calls the World Bank or IMF at runtime. `npm run fetch` mater
 
 Supported fetch sources today:
 
-- `worldbank` — `https://api.worldbank.org/v2/` (keyless)
-- `imf` — `https://www.imf.org/external/datamapper/api/v1/` (keyless)
+- `worldbank` — `https://api.worldbank.org/v2/` (keyless, annual)
+- `imf` without `sdmx` — `https://www.imf.org/external/datamapper/api/v1/` (keyless, annual DataMapper)
+- `imf` with `sdmx` — `https://api.imf.org/external/sdmx/3.0/` (keyless SDMX 3.0; quarterly/monthly)
+
+The retired `dataservices.imf.org` CompactData service is not used.
 
 ## Run locally
 
@@ -77,11 +97,13 @@ npm run preview
 3. If the region is new, also add it to `config/app.json` → `regions`.
 4. Run `npm run fetch`.
 
-The chart, filters, KPI cards, and table pick the country up automatically.
+The chart, filters, KPI cards, and table pick the country up automatically. IMF SDMX requests use ISO3 codes and batch every enabled country.
 
 ## Add a new indicator
 
-1. Open `config/indicators.json` and add a series, for example FX reserves:
+1. Open `config/indicators.json` and add a series.
+
+Annual World Bank example:
 
 ```json
 {
@@ -92,6 +114,7 @@ The chart, filters, KPI cards, and table pick the country up automatically.
   "source": "worldbank",
   "sourceCode": "FI.RES.TOTL.CD",
   "sourceName": "World Bank Open Data",
+  "frequency": "annual",
   "unit": "usd",
   "unitLabel": "USD billions",
   "decimals": 1,
@@ -101,14 +124,51 @@ The chart, filters, KPI cards, and table pick the country up automatically.
 }
 ```
 
-2. Add the indicator id to a section in `config/sections.json` (`indicatorIds`).
-3. Run `npm run fetch`.
+Quarterly or monthly IMF SDMX example:
 
-Use `"source": "imf"` and an IMF DataMapper code when the World Bank series is not the right fit. Optional fields:
+```json
+{
+  "id": "ca_usd_q",
+  "label": "Current Account Balance",
+  "shortLabel": "CA USD bn · Q",
+  "description": "Quarterly current account balance in US dollars from IMF BOP.",
+  "source": "imf",
+  "sourceCode": "BOP/NETCD_T.CAB.USD.Q",
+  "sourceName": "IMF Balance of Payments",
+  "frequency": "quarterly",
+  "startPeriod": "2015-Q1",
+  "unit": "usd",
+  "unitLabel": "USD billions",
+  "decimals": 1,
+  "scale": 0.000000001,
+  "higherIsBetter": true,
+  "zeroLine": true,
+  "sdmx": {
+    "agency": "IMF.STA",
+    "dataflow": "BOP",
+    "version": "~",
+    "key": "{countries}.NETCD_T.CAB.USD.Q",
+    "sampleCountry": "CHN",
+    "sampleKey": "CHN.NETCD_T.CAB.USD.Q"
+  }
+}
+```
+
+For a monthly IMTS series, set `"frequency": "monthly"`, `"startPeriod": "2018-M01"`, and an IMTS key such as `"{countries}.TBG_USD.G001.M"`. `{countries}` is replaced with the enabled ISO3 list (`CHN+IND+...`).
+
+2. Add the indicator id to a section in `config/sections.json` (`indicatorIds`).
+3. If the frequency is new to `config/app.json`, add matching `timeWindowsByFrequency` entries.
+4. Run `npm run fetch`.
+
+Optional fields:
 
 - `scale` — multiply raw values before display (USD → billions)
 - `watchThreshold` — highlight breaches and draw a reference line
 - `zeroLine` — show the zero reference line on the chart
+- `frequency` — `annual` (default), `quarterly`, or `monthly`
+- `startPeriod` — first period to keep (`2015-Q1`, `2018-M01`)
+
+The chart, tooltips, KPI cards, and snapshot table read `frequency` to label periods (`2026-Q2`, `2026-08`) and to compute year-on-year same-quarter or same-month changes.
 
 ## Add a new monitoring section
 
@@ -117,26 +177,26 @@ Use `"source": "imf"` and an IMF DataMapper code when the World Bank series is n
 
 ```json
 {
-  "id": "prices-and-policy",
-  "label": "Prices & Policy",
-  "title": "Prices and Policy Rates",
-  "description": "Inflation and policy-rate trajectories for the same EM universe.",
-  "indicatorIds": ["cpi_inflation", "policy_rate"],
-  "defaultIndicatorId": "cpi_inflation",
+  "id": "imf-high-frequency",
+  "label": "IMF Quarterly & Monthly",
+  "title": "IMF higher-frequency external balances",
+  "description": "Quarterly current account and monthly goods trade balances.",
+  "indicatorIds": ["ca_usd_q", "tb_goods_usd_m"],
+  "defaultIndicatorId": "ca_usd_q",
   "enabled": true
 }
 ```
 
 3. Run `npm run fetch` if the new indicators are not already in the snapshot.
 
-The section tabs, indicator switcher, chart, and table are driven by this config. No UI rewrite is required for another World Bank/IMF annual view that fits the same trajectory + snapshot layout.
+The section tabs, indicator switcher, chart, and table are driven by this config. No UI rewrite is required for another World Bank annual view or IMF quarterly/monthly view that fits the same trajectory + snapshot layout.
 
 ## GitHub Pages deployment
 
 The workflow in `.github/workflows/deploy.yml`:
 
 - runs on push to `main`, manual `workflow_dispatch`, and a weekly Monday cron
-- re-fetches World Bank data
+- re-fetches World Bank annual data and IMF quarterly/monthly SDMX data
 - builds with `base: '/fin-monitor/'`
 - deploys with `actions/configure-pages`, `actions/upload-pages-artifact`, and `actions/deploy-pages`
 
@@ -145,11 +205,15 @@ One-time repository setting:
 1. Open **Settings → Pages**
 2. Set **Source** to **GitHub Actions**
 
-This repository is currently private. GitHub Pages for private repositories requires a GitHub plan that includes Pages for private repos; the published site URL is still `https://haitianxu-ux.github.io/fin-monitor/`.
+The published site URL is `https://haitianxu-ux.github.io/fin-monitor/`.
 
 ## Data notes
 
-- Series are annual World Bank observations from 2000 through the latest available year.
-- Missing observations are omitted rather than filled.
+- Annual World Bank observations run from 2000 through the latest available year.
+- IMF quarterly current account balances run from 2015-Q1 through the latest reported quarter for each country.
+- IMF monthly goods trade balances run from 2018-M01 through the latest reported month for each country.
+- Missing observations are omitted rather than filled or interpolated.
+- Snapshot changes are year-on-year: previous year, same quarter last year, or same month last year.
 - USD values are stored in raw dollars and displayed in billions.
+- IMF SDMX `OBS_VALUE` fields are already in US dollars; `SCALE=6` is publication metadata and is not applied again.
 - Attribution and the fetch timestamp are shown in the dashboard header and footer.

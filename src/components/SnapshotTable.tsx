@@ -15,7 +15,8 @@ import {
   scaledValue,
   trendDirection,
 } from '../lib/format'
-import { sparklinePoints } from '../lib/series'
+import { changeLabel, comparePeriods, formatPeriod } from '../lib/period'
+import { sparklineCount, sparklinePoints } from '../lib/series'
 import { Sparkline } from './Sparkline'
 
 interface SnapshotTableProps {
@@ -33,6 +34,11 @@ function sortIndicator(active: boolean, dir: SortDir) {
   return dir === 'asc' ? ' ↑' : ' ↓'
 }
 
+function observationPeriod(item: LatestObservation | null | undefined): string {
+  if (!item) return ''
+  return item.period || String(item.year)
+}
+
 export function SnapshotTable({
   countries,
   indicator,
@@ -45,7 +51,7 @@ export function SnapshotTable({
   const rows = countries.map((country) => ({
     country,
     latest: latest[country.iso3],
-    spark: sparklinePoints(series[country.iso3] || []),
+    spark: sparklinePoints(series[country.iso3] || [], sparklineCount(indicator.frequency)),
   }))
 
   const sorted = [...rows].sort((a, b) => {
@@ -56,7 +62,9 @@ export function SnapshotTable({
         regionLabel[b.country.region] || b.country.region,
       ) * direction
     }
-    if (sortKey === 'year') return ((a.latest?.year ?? -Infinity) - (b.latest?.year ?? -Infinity)) * direction
+    if (sortKey === 'year' || sortKey === 'period') {
+      return comparePeriods(observationPeriod(a.latest) || '0000', observationPeriod(b.latest) || '0000') * direction
+    }
     if (sortKey === 'yoy') return ((a.latest?.yoyChange ?? -Infinity) - (b.latest?.yoyChange ?? -Infinity)) * direction
     return ((a.latest?.value ?? -Infinity) - (b.latest?.value ?? -Infinity)) * direction
   })
@@ -68,17 +76,18 @@ export function SnapshotTable({
           <tr>
             <th onClick={() => onSort('country')}>Country{sortIndicator(sortKey === 'country', sortDir)}</th>
             <th onClick={() => onSort('region')}>Region{sortIndicator(sortKey === 'region', sortDir)}</th>
-            <th className="num" onClick={() => onSort('year')}>
-              Year{sortIndicator(sortKey === 'year', sortDir)}
+            <th className="num" onClick={() => onSort('period')}>
+              Period{sortIndicator(sortKey === 'period' || sortKey === 'year', sortDir)}
             </th>
             <th className="num" onClick={() => onSort('value')}>
               Latest{sortIndicator(sortKey === 'value', sortDir)}
             </th>
             <th className="num" onClick={() => onSort('yoy')}>
-              YoY{sortIndicator(sortKey === 'yoy', sortDir)}
+              {changeLabel(indicator.frequency)}
+              {sortIndicator(sortKey === 'yoy', sortDir)}
             </th>
             <th>Trend</th>
-            <th>10Y path</th>
+            <th>Recent path</th>
           </tr>
         </thead>
         <tbody>
@@ -98,7 +107,7 @@ export function SnapshotTable({
                   </span>
                 </td>
                 <td>{regionLabel[country.region] || country.region}</td>
-                <td className="num">{observation?.year ?? '—'}</td>
+                <td className="num">{formatPeriod(observationPeriod(observation) || null)}</td>
                 <td className={`num ${observation && observation.value < 0 ? 'neg' : observation ? 'pos' : ''}`}>
                   {formatIndicatorValue(indicator, observation?.value)}
                 </td>
