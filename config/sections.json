@@ -4,18 +4,17 @@
       "id": "external-balances",
       "label": "External Balances",
       "title": "External Balances",
-      "description": "Annual current account and goods-and-services trade balances for major emerging markets, 2000 to the latest World Bank observation.",
-      "indicatorIds": ["ca_pct_gdp", "ca_usd", "tb_pct_gdp", "tb_usd"],
-      "defaultIndicatorId": "ca_pct_gdp",
-      "kpiIndicatorId": "ca_pct_gdp",
-      "enabled": true
-    },
-    {
-      "id": "imf-high-frequency",
-      "label": "IMF Quarterly & Monthly",
-      "title": "IMF higher-frequency external balances",
-      "description": "Quarterly current account and monthly goods trade balances from IMF, in USD and as a share of GDP. Where quarterly GDP or the exchange rate is missing, GDP is interpolated or carried forward so the % of GDP view can continue through the latest trade or current-account period.",
-      "indicatorIds": ["ca_pct_gdp_q", "ca_usd_q", "tb_goods_pct_gdp_m", "tb_goods_usd_m"],
+      "description": "Current account and trade balances for major emerging markets. Annual World Bank series run from 2000; IMF quarterly current account and monthly goods trade continue into 2026. Annualizing the IMF quarterly current account matches the World Bank annual current account for most countries. Trade is not the same concept across sources: World Bank annual trade includes goods and services, while IMF monthly trade is goods only.",
+      "indicatorIds": [
+        "ca_pct_gdp_q",
+        "ca_usd_q",
+        "ca_pct_gdp",
+        "ca_usd",
+        "tb_goods_pct_gdp_m",
+        "tb_goods_usd_m",
+        "tb_pct_gdp",
+        "tb_usd"
+      ],
       "defaultIndicatorId": "ca_pct_gdp_q",
       "kpiIndicatorId": "ca_pct_gdp_q",
       "enabled": true

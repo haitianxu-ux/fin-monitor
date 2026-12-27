@@ -3,7 +3,7 @@
     {
       "id": "ca_pct_gdp",
       "label": "Current Account Balance",
-      "shortLabel": "CA % GDP",
+      "shortLabel": "CA % GDP · A",
       "description": "Current account balance as a share of GDP. Negative values are deficits.",
       "source": "worldbank",
       "sourceCode": "BN.CAB.XOKA.GD.ZS",
@@ -23,7 +23,7 @@
     {
       "id": "ca_usd",
       "label": "Current Account Balance",
-      "shortLabel": "CA USD bn",
+      "shortLabel": "CA USD bn · A",
       "description": "Current account balance in current US dollars.",
       "source": "worldbank",
       "sourceCode": "BN.CAB.XOKA.CD",
@@ -39,7 +39,7 @@
     {
       "id": "tb_pct_gdp",
       "label": "Trade Balance — Goods & Services",
-      "shortLabel": "Trade % GDP",
+      "shortLabel": "Trade G&S % · A",
       "description": "External balance on goods and services as a share of GDP.",
       "source": "worldbank",
       "sourceCode": "NE.RSB.GNFS.ZS",
@@ -59,7 +59,7 @@
     {
       "id": "tb_usd",
       "label": "Trade Balance — Goods & Services",
-      "shortLabel": "Trade USD bn",
+      "shortLabel": "Trade G&S USD · A",
       "description": "External balance on goods and services in current US dollars.",
       "source": "worldbank",
       "sourceCode": "NE.RSB.GNFS.CD",

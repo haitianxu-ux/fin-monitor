@@ -4,10 +4,12 @@ Emerging markets macro dashboard, published as a static site on GitHub Pages:
 
 **https://haitianxu-ux.github.io/fin-monitor/**
 
-The monitoring views track **external balances** for a default set of major EM economies:
+The monitoring view tracks **external balances** for a default set of major EM economies on a single page:
 
 - **Annual** World Bank series from 2000 through the latest available year
 - **Quarterly** IMF current account balances and **monthly** IMF goods trade balances, including 2025–2026 observations where reported
+
+Annualizing the IMF quarterly current account matches the World Bank annual current account for most countries. South Africa is the main exception in 2023–2025. Trade is not the same concept across sources: World Bank annual trade is goods and services, while IMF monthly trade is goods only.
 
 The project is config-driven so new countries, indicators, frequencies, and monitoring tabs can be added without rewriting the UI.
 
@@ -27,6 +29,8 @@ Default country set, grouped by region:
 | `ca_usd` | Current account balance (USD) | `BN.CAB.XOKA.CD` | Annual |
 | `tb_pct_gdp` | Trade balance, goods & services (% of GDP) | `NE.RSB.GNFS.ZS` | Annual |
 | `tb_usd` | Trade balance, goods & services (USD) | `NE.RSB.GNFS.CD` | Annual |
+
+The page opens on the IMF quarterly current account (% of GDP). Use the indicator chips to switch among annual, quarterly, and monthly series.
 
 ### IMF higher-frequency indicators
 
