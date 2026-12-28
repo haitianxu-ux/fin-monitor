@@ -123,10 +123,29 @@ export function placeTrailLabels(
       break
     }
     if (!chosen) {
-      const fallbackDy = index % 2 === 0 ? -24 : 30
-      chosen = { x: point.x, y: Math.min(bounds.bottom - 2, Math.max(bounds.top + 12, point.y + fallbackDy)), anchor: 'middle' }
-      occupied.push(boxFor(chosen, width, height))
+      const fallbacks = [36, -36, 48, -48, 60, -60]
+      for (const dy of fallbacks) {
+        const candidate: PlacedLabel = { x: point.x, y: point.y + dy, anchor: 'middle' }
+        const box = boxFor(candidate, width, height)
+        const inside =
+          box.x >= bounds.left &&
+          box.x + box.width <= bounds.right &&
+          box.y >= bounds.top &&
+          box.y + box.height <= bounds.bottom
+        if (!inside) continue
+        if (occupied.some((item) => overlaps(box, item))) continue
+        chosen = candidate
+        break
+      }
     }
+    if (!chosen) {
+      chosen = {
+        x: point.x,
+        y: Math.min(bounds.bottom - 2, Math.max(bounds.top + 12, point.y + 42)),
+        anchor: 'middle',
+      }
+    }
+    occupied.push(boxFor(chosen, width, height))
     placed.push(chosen)
   })
 

@@ -9,9 +9,14 @@ interface RegimeMapProps {
   trajectory: RegimePoint[]
 }
 
-const WIDTH = 680
-const HEIGHT = 500
-const PAD = { top: 40, right: 36, bottom: 56, left: 62 }
+const WIDTH = 720
+const HEIGHT = 520
+const PAD = { top: 40, right: 28, bottom: 56, left: 62 }
+
+function takeawayLines(takeaway: string): [string, string] {
+  const [headline, ...rest] = takeaway.split(' · ')
+  return [headline, rest.join(' · ')]
+}
 
 function xPos(ratesAxis: number): number {
   const inner = WIDTH - PAD.left - PAD.right
@@ -37,12 +42,12 @@ export function RegimeMap({ now, trajectory }: RegimeMapProps) {
           y: yPos(point.riskAxis),
           text: index === trajectory.length - 1 ? nowCallout(point.date) : labels[index],
         })),
-        { left: PAD.left + 4, right: WIDTH - PAD.right - 4, top: PAD.top + 18, bottom: HEIGHT - PAD.bottom - 6 },
+        { left: PAD.left + 4, right: WIDTH - PAD.right - 4, top: PAD.top + 8, bottom: HEIGHT - PAD.bottom - 6 },
         macroConfig.regimes.map((regime) => ({
           x: regime.rates === 'bullish' ? PAD.left + 8 : midX + 8,
-          y: (regime.risk === 'on' ? PAD.top : midY) + 8,
-          width: 118,
-          height: 18,
+          y: (regime.risk === 'on' ? PAD.top : midY) + 6,
+          width: 228,
+          height: 56,
         })),
       ),
     [labels, midX, midY, trajectory],
@@ -76,10 +81,19 @@ export function RegimeMap({ now, trajectory }: RegimeMapProps) {
         {macroConfig.regimes.map((regime) => {
           const x = regime.rates === 'bullish' ? PAD.left + 12 : midX + 12
           const y = regime.risk === 'on' ? PAD.top + 22 : midY + 22
+          const [headline, detail] = takeawayLines(regime.takeaway)
           return (
-            <text key={regime.id} x={x} y={y} className="regime-map-label">
-              {regime.number}. {regime.shortName}
-            </text>
+            <g key={regime.id}>
+              <text x={x} y={y} className="regime-map-label">
+                {regime.number}. {regime.shortName}
+              </text>
+              <text x={x} y={y + 16} className="regime-map-takeaway">
+                {headline}
+              </text>
+              <text x={x} y={y + 30} className="regime-map-takeaway">
+                {detail}
+              </text>
+            </g>
           )
         })}
 

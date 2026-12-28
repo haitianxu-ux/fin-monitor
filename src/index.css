@@ -592,6 +592,7 @@ table.snapshot tr.watch {
 }
 
 .regime-map-label,
+.regime-map-takeaway,
 .regime-axis-label,
 .smile-anchor-label,
 .smile-anchor-sub,
@@ -605,6 +606,12 @@ table.snapshot tr.watch {
   fill: #3d4d63;
   font-size: 13px;
   font-weight: 700;
+}
+
+.regime-map-takeaway {
+  fill: #5b6b7c;
+  font-size: 10.5px;
+  font-weight: 600;
 }
 
 .regime-axis-label,
@@ -881,6 +888,10 @@ table.snapshot tr.watch {
   .regime-map-label,
   .regime-now-label {
     font-size: 18px;
+  }
+
+  .regime-map-takeaway {
+    font-size: 14px;
   }
 
   .trail-date-label {

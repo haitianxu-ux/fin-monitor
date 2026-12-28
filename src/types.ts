@@ -130,6 +130,7 @@ export interface MacroRegimeConfig {
   shortName: string
   tone: 'best' | 'mixed' | 'bad' | 'worst' | string
   badge: string
+  takeaway: string
   rates: RatesRegime
   risk: RiskRegime
   summary: string
