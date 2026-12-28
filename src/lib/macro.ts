@@ -65,8 +65,19 @@ export function observationOnOrBefore(points: MacroObservation[], date: string):
   return null
 }
 
+function asObservation(point: MacroObservation | null | undefined): MacroObservation | null {
+  if (!point?.date) return null
+  const value = typeof point.value === 'number' ? point.value : Number(point.value)
+  if (!Number.isFinite(value)) return null
+  return { date: point.date, value }
+}
+
 function seriesPoints(macro: MacroSnapshot, id: string): MacroObservation[] {
-  return macro.series[id]?.observations || []
+  const points = macro.series?.[id]?.observations || []
+  return points
+    .map((point) => asObservation(point))
+    .filter((point): point is MacroObservation => point != null)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
 }
 
 function latestCommonDate(macro: MacroSnapshot): string | null {
@@ -228,7 +239,7 @@ function buildReadout(now: RegimePoint, lookback: MacroLookbackConfig, regime: M
 }
 
 export function buildMacroView(macro: MacroSnapshot | undefined, lookbackId: string): MacroViewModel | null {
-  if (!macro) return null
+  if (!macro?.series) return null
   const lookback = macroConfig.lookbacks.find((item) => item.id === lookbackId) || macroConfig.lookbacks[1]
   const asOf = latestCommonDate(macro)
   if (!asOf) return null

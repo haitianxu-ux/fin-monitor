@@ -14,13 +14,26 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
   const [lookbackId, setLookbackId] = useState(macroConfig.defaultLookbackId)
   const view = useMemo(() => buildMacroView(macro, lookbackId), [macro, lookbackId])
 
-  if (!macro || !view) {
+  if (!macro) {
     return (
       <section className="panel">
         <div className="panel-head">
           <div>
             <h2>US Macro & Dollar Smile</h2>
             <p>FRED snapshot is missing. Run `npm run fetch` and rebuild the site.</p>
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  if (!view) {
+    return (
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h2>US Macro & Dollar Smile</h2>
+            <p>FRED snapshot is present but could not be scored into a regime. Run `npm run fetch` and rebuild the site.</p>
           </div>
         </div>
       </section>
