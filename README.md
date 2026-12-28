@@ -89,7 +89,7 @@ public/data/            Generated snapshot consumed by the site
 src/                    React UI (reads config + static JSON)
 ```
 
-The frontend never calls the World Bank, IMF, or FRED at runtime. `npm run fetch` materializes `public/data/dashboard.json`, and the static build serves that file. GitHub Actions re-fetches on each deploy so the published site stays current.
+The frontend never calls the World Bank, IMF, or FRED at runtime. `npm run fetch` materializes `public/data/dashboard.json`, and the static build serves that file. GitHub Actions re-fetches on each deploy so the published site stays current. The UI revalidates that snapshot on load and cache-busts it with the fetch timestamp, because GitHub Pages serves the file with a 10-minute browser cache.
 
 Supported fetch sources today:
 
@@ -235,6 +235,7 @@ The workflow in `.github/workflows/deploy.yml`:
 - re-fetches World Bank annual data, IMF quarterly/monthly SDMX data, and FRED daily US macro series
 - builds with `base: '/fin-monitor/'`
 - deploys with `actions/configure-pages`, `actions/upload-pages-artifact`, and `actions/deploy-pages`
+- publishes a `dashboard.json` snapshot that the UI always revalidates, so a returning browser does not keep a pre-deploy extract
 
 One-time repository setting:
 

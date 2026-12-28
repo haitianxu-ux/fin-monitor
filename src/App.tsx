@@ -17,6 +17,7 @@ import {
   sources,
   windowsForFrequency,
 } from './lib/config'
+import { loadDashboardData } from './lib/dashboardData'
 import { formatTimestamp } from './lib/format'
 import { changeLabel, frequencyLabel } from './lib/period'
 import { chartRows, periodsInWindow } from './lib/series'
@@ -40,13 +41,8 @@ export default function App() {
   const [sortDir, setSortDir] = useState<SortDir>('asc')
 
   useEffect(() => {
-    const url = `${import.meta.env.BASE_URL}data/dashboard.json`
-    fetch(url)
-      .then((response) => {
-        if (!response.ok) throw new Error(`Could not load ${url}`)
-        return response.json()
-      })
-      .then((payload: DashboardData) => setData(payload))
+    loadDashboardData()
+      .then((payload) => setData(payload))
       .catch((err: Error) => setError(err.message))
   }, [])
 
