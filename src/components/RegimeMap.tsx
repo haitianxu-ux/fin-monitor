@@ -1,14 +1,17 @@
+import { useMemo, useState } from 'react'
 import type { RegimePoint } from '../lib/macro'
 import { macroConfig } from '../lib/config'
+import { nowCallout, placeTrailLabels, shortTrailLabel, trailFill, trailTooltipLines } from '../lib/chartLabels'
+import { ChartHoverCard } from './ChartHoverCard'
 
 interface RegimeMapProps {
   now: RegimePoint
   trajectory: RegimePoint[]
 }
 
-const WIDTH = 640
-const HEIGHT = 460
-const PAD = { top: 36, right: 28, bottom: 52, left: 58 }
+const WIDTH = 680
+const HEIGHT = 500
+const PAD = { top: 40, right: 36, bottom: 56, left: 62 }
 
 function xPos(ratesAxis: number): number {
   const inner = WIDTH - PAD.left - PAD.right
@@ -21,13 +24,39 @@ function yPos(riskAxis: number): number {
 }
 
 export function RegimeMap({ now, trajectory }: RegimeMapProps) {
+  const [hover, setHover] = useState<{ point: RegimePoint; x: number; y: number } | null>(null)
   const midX = xPos(0)
   const midY = yPos(0)
-  const path = trajectory.map((point) => `${xPos(point.ratesAxis)},${yPos(point.riskAxis)}`).join(' ')
+  const asOf = now.date
+  const labels = trajectory.map((point) => shortTrailLabel(point.date, asOf, trajectory))
+  const placed = useMemo(
+    () =>
+      placeTrailLabels(
+        trajectory.map((point, index) => ({
+          x: xPos(point.ratesAxis),
+          y: yPos(point.riskAxis),
+          text: index === trajectory.length - 1 ? nowCallout(point.date) : labels[index],
+        })),
+        { left: PAD.left + 4, right: WIDTH - PAD.right - 4, top: PAD.top + 18, bottom: HEIGHT - PAD.bottom - 6 },
+        macroConfig.regimes.map((regime) => ({
+          x: regime.rates === 'bullish' ? PAD.left + 8 : midX + 8,
+          y: (regime.risk === 'on' ? PAD.top : midY) + 8,
+          width: 118,
+          height: 18,
+        })),
+      ),
+    [labels, midX, midY, trajectory],
+  )
 
   return (
     <div className="regime-map-wrap">
+      <div className="chart-interactive">
       <svg className="regime-map" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="US rates and risk sentiment regime map">
+        <defs>
+          <marker id="trail-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#173049" />
+          </marker>
+        </defs>
         <rect x={PAD.left} y={PAD.top} width={midX - PAD.left} height={midY - PAD.top} fill="#e7f6ef" />
         <rect x={midX} y={PAD.top} width={WIDTH - PAD.right - midX} height={midY - PAD.top} fill="#fff6e4" />
         <rect x={PAD.left} y={midY} width={midX - PAD.left} height={HEIGHT - PAD.bottom - midY} fill="#fdecea" />
@@ -54,29 +83,50 @@ export function RegimeMap({ now, trajectory }: RegimeMapProps) {
           )
         })}
 
-        {path ? <polyline points={path} fill="none" stroke="#173049" strokeWidth="2" strokeLinejoin="round" opacity="0.55" /> : null}
-        {trajectory.map((point, index) => {
-          const last = index === trajectory.length - 1
-          if (last) return null
-          const opacity = 0.25 + (index / Math.max(trajectory.length - 1, 1)) * 0.55
+        {trajectory.slice(0, -1).map((point, index) => {
+          const next = trajectory[index + 1]
           return (
-            <circle
-              key={point.date}
-              cx={xPos(point.ratesAxis)}
-              cy={yPos(point.riskAxis)}
-              r="4"
-              fill="#173049"
-              opacity={opacity}
-            >
-              <title>{point.date}</title>
-            </circle>
+            <line
+              key={`seg-${point.date}`}
+              x1={xPos(point.ratesAxis)}
+              y1={yPos(point.riskAxis)}
+              x2={xPos(next.ratesAxis)}
+              y2={yPos(next.riskAxis)}
+              stroke={trailFill(index + 1, trajectory.length)}
+              strokeWidth="2.2"
+              markerEnd="url(#trail-arrow)"
+            />
           )
         })}
 
-        <circle cx={xPos(now.ratesAxis)} cy={yPos(now.riskAxis)} r="11" fill="#0f766e" stroke="#ffffff" strokeWidth="3" />
-        <text x={xPos(now.ratesAxis) + 14} y={yPos(now.riskAxis) - 12} className="regime-now-label">
-          Now
-        </text>
+        {trajectory.map((point, index) => {
+          const last = index === trajectory.length - 1
+          const cx = xPos(point.ratesAxis)
+          const cy = yPos(point.riskAxis)
+          const label = placed[index]
+          return (
+            <g
+              key={point.date}
+              onMouseEnter={() => setHover({ point, x: cx, y: cy })}
+              onMouseLeave={() => setHover(null)}
+            >
+              {last ? (
+                <circle cx={cx} cy={cy} r="11" fill="#0f766e" stroke="#ffffff" strokeWidth="3" />
+              ) : (
+                <circle cx={cx} cy={cy} r={index === 0 ? 5.5 : 4.5} fill={trailFill(index, trajectory.length)} stroke="#ffffff" strokeWidth="1.2" />
+              )}
+              <text
+                x={label.x}
+                y={label.y}
+                textAnchor={label.anchor}
+                className={last ? 'regime-now-label' : 'trail-date-label'}
+              >
+                {last ? nowCallout(point.date) : labels[index]}
+              </text>
+              <title>{trailTooltipLines(point).join(' · ')}</title>
+            </g>
+          )
+        })}
 
         <text x={(PAD.left + midX) / 2} y={HEIGHT - 28} textAnchor="middle" className="regime-axis-label">
           US Rates Bullish · Yields ↓
@@ -103,9 +153,30 @@ export function RegimeMap({ now, trajectory }: RegimeMapProps) {
           Risk-Off / Macro Shock
         </text>
       </svg>
+      {hover ? (
+        <ChartHoverCard
+          x={(hover.x / WIDTH) * 100}
+          y={(hover.y / HEIGHT) * 100}
+          lines={trailTooltipLines(hover.point)}
+        />
+      ) : null}
+      </div>
+      <div className="chart-legend">
+        <span>
+          <i className="legend-dot legend-dot-start" /> Oldest month
+        </span>
+        <span>
+          <i className="legend-dot legend-dot-mid" /> Later months
+        </span>
+        <span>
+          <i className="legend-dot legend-dot-now" /> {nowCallout(now.date)}
+        </span>
+        <span>Arrows follow the path toward Now</span>
+      </div>
       <p className="chart-caption">
-        Horizontal axis: US 10-year yield change. Vertical axis: risk sentiment from HY spreads, equities, and VIX. The
-        trail shows month-end positions over the past {macroConfig.trajectoryMonths} months.
+        Horizontal axis: US 10-year yield change. Vertical axis: risk sentiment from HY spreads, equities, and VIX. Each
+        dated marker is a month-end reading over the past {macroConfig.trajectoryMonths} months. Hover a marker for the
+        exact date and driver moves.
       </p>
     </div>
   )
