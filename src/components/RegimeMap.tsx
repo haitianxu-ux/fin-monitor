@@ -1,17 +1,28 @@
 import { useMemo, useState } from 'react'
 import type { RegimePoint } from '../lib/macro'
+import type { MacroTrailStepConfig } from '../types'
 import { macroConfig } from '../lib/config'
-import { nowCallout, placeTrailLabels, shortTrailLabel, trailFill, trailTooltipLines } from '../lib/chartLabels'
+import {
+  nowCallout,
+  placeTrailLabels,
+  shortTrailLabel,
+  trailCaption,
+  trailFill,
+  trailLegendLater,
+  trailLegendOldest,
+  trailTooltipLines,
+} from '../lib/chartLabels'
 import { ChartHoverCard } from './ChartHoverCard'
 
 interface RegimeMapProps {
   now: RegimePoint
   trajectory: RegimePoint[]
+  trailStep: MacroTrailStepConfig
 }
 
 const WIDTH = 720
 const HEIGHT = 520
-const PAD = { top: 40, right: 28, bottom: 56, left: 62 }
+const PAD = { top: 40, right: 44, bottom: 56, left: 62 }
 
 function takeawayLines(takeaway: string): [string, string] {
   const [headline, ...rest] = takeaway.split(' · ')
@@ -28,12 +39,12 @@ function yPos(riskAxis: number): number {
   return PAD.top + ((1 - riskAxis) / 2) * inner
 }
 
-export function RegimeMap({ now, trajectory }: RegimeMapProps) {
+export function RegimeMap({ now, trajectory, trailStep }: RegimeMapProps) {
   const [hover, setHover] = useState<{ point: RegimePoint; x: number; y: number } | null>(null)
   const midX = xPos(0)
   const midY = yPos(0)
   const asOf = now.date
-  const labels = trajectory.map((point) => shortTrailLabel(point.date, asOf, trajectory))
+  const labels = trajectory.map((point) => shortTrailLabel(point.date, asOf, trajectory, trailStep.months))
   const placed = useMemo(
     () =>
       placeTrailLabels(
@@ -45,9 +56,9 @@ export function RegimeMap({ now, trajectory }: RegimeMapProps) {
         { left: PAD.left + 4, right: WIDTH - PAD.right - 4, top: PAD.top + 8, bottom: HEIGHT - PAD.bottom - 6 },
         macroConfig.regimes.map((regime) => ({
           x: regime.rates === 'bullish' ? PAD.left + 8 : midX + 8,
-          y: (regime.risk === 'on' ? PAD.top : midY) + 6,
-          width: 228,
-          height: 56,
+          y: (regime.risk === 'on' ? PAD.top : midY) + 4,
+          width: 250,
+          height: 68,
         })),
       ),
     [labels, midX, midY, trajectory],
@@ -177,10 +188,10 @@ export function RegimeMap({ now, trajectory }: RegimeMapProps) {
       </div>
       <div className="chart-legend">
         <span>
-          <i className="legend-dot legend-dot-start" /> Oldest month
+          <i className="legend-dot legend-dot-start" /> {trailLegendOldest(trailStep.months)}
         </span>
         <span>
-          <i className="legend-dot legend-dot-mid" /> Later months
+          <i className="legend-dot legend-dot-mid" /> {trailLegendLater(trailStep.months)}
         </span>
         <span>
           <i className="legend-dot legend-dot-now" /> {nowCallout(now.date)}
@@ -188,9 +199,8 @@ export function RegimeMap({ now, trajectory }: RegimeMapProps) {
         <span>Arrows follow the path toward Now</span>
       </div>
       <p className="chart-caption">
-        Horizontal axis: US 10-year yield change. Vertical axis: risk sentiment from HY spreads, equities, and VIX. Each
-        dated marker is a month-end reading over the past {macroConfig.trajectoryMonths} months. Hover a marker for the
-        exact date and driver moves.
+        Horizontal axis: US 10-year yield change. Vertical axis: risk sentiment from HY spreads, equities, and VIX.{' '}
+        {trailCaption(trailStep.months, trailStep.historyMonths || macroConfig.trajectoryMonths, trajectory.length)}
       </p>
     </div>
   )

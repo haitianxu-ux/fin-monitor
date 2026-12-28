@@ -2,10 +2,16 @@
   "id": "us-macro-dollar-smile",
   "title": "US Macro & Dollar Smile",
   "defaultLookbackId": "6m",
+  "defaultTrailStepId": "1m",
   "trajectoryMonths": 12,
   "lookbacks": [
     { "id": "3m", "label": "3M", "months": 3 },
     { "id": "6m", "label": "6M", "months": 6 },
+    { "id": "1y", "label": "1Y", "months": 12 }
+  ],
+  "trailSteps": [
+    { "id": "1m", "label": "1M", "months": 1, "historyMonths": 12 },
+    { "id": "6m", "label": "6M", "months": 6, "historyMonths": 72 },
     { "id": "1y", "label": "1Y", "months": 12 }
   ],
   "series": [
@@ -33,7 +39,7 @@
       "role": "risk",
       "required": true,
       "higherIsRiskOff": true,
-      "notes": "US high-yield option-adjusted spread. Wider spreads signal risk-off credit stress. FRED currently publishes about three years of this ICE series."
+      "notes": "US high-yield option-adjusted spread. Wider spreads signal risk-off credit stress. FRED currently publishes about three years of this ICE series; older trail markers fall back to S&P 500 and VIX."
     },
     {
       "id": "sp500",
@@ -152,7 +158,7 @@
   "methodology": [
     "US Rates axis: change in the 10-year Treasury yield over the selected lookback. Falling yields = US Rates Bullish (left). Rising yields = US Rates Bearish (right).",
     "Risk Sentiment axis: blend of US HY OAS, S&P 500, and VIX over the same lookback, with a smaller weight on spread and volatility levels so still-calm markets are not labelled a crisis after a modest widening.",
-    "The Now marker uses the latest common FRED date. The trailing path plots month-end readings over the past 12 months, each scored with the same lookback window.",
+    "The Now marker uses the latest common FRED date. Marker spacing sets the trail: 1M plots the past 12 month-ends, 6M plots June and December readings over the past 6 years, and 1Y plots year-end readings across the available FRED history. Each marker is scored with the same lookback window. ICE HY OAS on FRED currently covers about three years, so older 6M and 1Y markers score risk from S&P 500 and VIX when HY is unavailable.",
     "Dollar Smile position maps crisis / risk-off to the left safe-haven wing, goldilocks to the calm middle, and rising US yields or hawkish reflation to the right yield-appeal wing.",
     "Holiday gaps and FRED missing values marked '.' are skipped. Driver cards use the common as-of date so levels and lookback changes match the regime call. USD Broad can lag the other daily series by a few sessions."
   ]

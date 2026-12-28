@@ -5,6 +5,7 @@ import type {
   MacroRegimeConfig,
   MacroSeriesSnapshot,
   MacroSnapshot,
+  MacroTrailStepConfig,
   RegimeId,
 } from '../types'
 
@@ -34,6 +35,7 @@ export interface RegimePoint {
 
 export interface MacroViewModel {
   lookback: MacroLookbackConfig
+  trailStep: MacroTrailStepConfig
   asOf: string
   now: RegimePoint
   regime: MacroRegimeConfig
@@ -122,28 +124,37 @@ function scoreAt(macro: MacroSnapshot, asOf: string, lookback: MacroLookbackConf
   const usdNow = observationOnOrBefore(seriesPoints(macro, 'usdBroad'), asOf)
   const usdThen = observationOnOrBefore(seriesPoints(macro, 'usdBroad'), start)
 
-  if (!yieldNow || !yieldThen || !hyNow || !hyThen) return null
-  if ((!spxNow || !spxThen) && (!vixNow || !vixThen)) return null
+  if (!yieldNow || !yieldThen) return null
+
+  const hasHy = Boolean(hyNow && hyThen)
+  if (hasHy && (!spxNow || !spxThen) && (!vixNow || !vixThen)) return null
 
   const yieldChangePp = yieldNow.value - yieldThen.value
-  const hyChangePp = hyNow.value - hyThen.value
+  const hyChangePp = hasHy && hyNow && hyThen ? hyNow.value - hyThen.value : null
   const spxReturn = spxNow && spxThen && spxThen.value ? spxNow.value / spxThen.value - 1 : null
   const vixChange = vixNow && vixThen ? vixNow.value - vixThen.value : null
   const usdReturn = usdNow && usdThen && usdThen.value ? usdNow.value / usdThen.value - 1 : null
+  if (!hasHy && spxReturn == null && vixChange == null) return null
 
   const ratesAxis = clamp(Math.tanh(yieldChangePp / (0.45 * scale)))
 
-  const parts: Array<{ weight: number; value: number }> = [
-    { weight: 0.4, value: Math.tanh(-hyChangePp / (0.7 * scale)) },
-  ]
+  const parts: Array<{ weight: number; value: number }> = []
+  if (hyChangePp != null) parts.push({ weight: 0.4, value: Math.tanh(-hyChangePp / (0.7 * scale)) })
   if (spxReturn != null) parts.push({ weight: 0.35, value: Math.tanh(spxReturn / (0.08 * scale)) })
   if (vixChange != null) parts.push({ weight: 0.25, value: Math.tanh(-vixChange / (5 * scale)) })
+  if (!parts.length) return null
   const weightSum = parts.reduce((sum, part) => sum + part.weight, 0)
   const momentum = parts.reduce((sum, part) => sum + part.weight * part.value, 0) / weightSum
 
-  const hyLevel = Math.tanh((4.25 - hyNow.value) / 1.4)
-  const vixLevel = vixNow ? Math.tanh((19 - vixNow.value) / 6) : 0
-  const riskAxis = clamp(0.7 * momentum + 0.18 * hyLevel + 0.12 * vixLevel)
+  let riskAxis: number
+  if (hyNow) {
+    const hyLevel = Math.tanh((4.25 - hyNow.value) / 1.4)
+    const vixLevel = vixNow ? Math.tanh((19 - vixNow.value) / 6) : 0
+    riskAxis = clamp(0.7 * momentum + 0.18 * hyLevel + 0.12 * vixLevel)
+  } else {
+    const vixLevel = vixNow ? Math.tanh((19 - vixNow.value) / 6) : 0
+    riskAxis = clamp((0.7 * momentum + 0.12 * vixLevel) / 0.82)
+  }
   const smileX = smilePosition(ratesAxis, riskAxis, usdReturn, spxReturn)
 
   return {
@@ -160,16 +171,54 @@ function scoreAt(macro: MacroSnapshot, asOf: string, lookback: MacroLookbackConf
   }
 }
 
+function monthEnd(year: number, month: number, asOf: string): string {
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const candidate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
+  return candidate > asOf ? asOf : candidate
+}
+
 function monthEnds(asOf: string, months: number): string[] {
   const dates: string[] = []
   for (let offset = months - 1; offset >= 0; offset -= 1) {
     const monthStart = shiftDateMonths(`${asOf.slice(0, 8)}01`, -offset)
     const [year, month] = monthStart.split('-').map(Number)
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-    const candidate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-    dates.push(candidate > asOf ? asOf : candidate)
+    dates.push(monthEnd(year, month, asOf))
   }
   return dates
+}
+
+function alignedPeriodEnds(asOf: string, stepMonths: number, startDate: string): string[] {
+  const dates: string[] = []
+  const start = startDate && startDate < asOf ? startDate : asOf
+  let [year, month] = start.split('-').map(Number)
+  const [asOfYear, asOfMonth] = asOf.split('-').map(Number)
+
+  while (year < asOfYear || (year === asOfYear && month <= asOfMonth)) {
+    const aligned = stepMonths >= 12 ? month === 12 : stepMonths >= 6 ? month === 6 || month === 12 : true
+    if (aligned) {
+      const date = monthEnd(year, month, asOf)
+      if (date >= start && dates.at(-1) !== date) dates.push(date)
+    }
+    month += 1
+    if (month === 13) {
+      month = 1
+      year += 1
+    }
+  }
+
+  if (!dates.length || dates.at(-1) !== asOf) dates.push(asOf)
+  return dates
+}
+
+function trailDates(macro: MacroSnapshot, asOf: string, trailStep: MacroTrailStepConfig): string[] {
+  if (trailStep.months <= 1) {
+    return monthEnds(asOf, trailStep.historyMonths || macroConfig.trajectoryMonths)
+  }
+  const historyStart = trailStep.historyMonths
+    ? shiftDateMonths(asOf, -trailStep.historyMonths)
+    : macro.startDate || '2018-01-01'
+  const startDate = macro.startDate && macro.startDate > historyStart ? macro.startDate : historyStart
+  return alignedPeriodEnds(asOf, trailStep.months, startDate)
 }
 
 function driverReading(
@@ -238,9 +287,17 @@ function buildReadout(now: RegimePoint, lookback: MacroLookbackConfig, regime: M
   return `${yieldText} over ${lookback.label}, ${hyText}, and ${equityText}. ${usdText} over the same window. Markets currently map to ${regime.number}. ${regime.name}. ${smileWhy}`
 }
 
-export function buildMacroView(macro: MacroSnapshot | undefined, lookbackId: string): MacroViewModel | null {
+export function buildMacroView(
+  macro: MacroSnapshot | undefined,
+  lookbackId: string,
+  trailStepId = macroConfig.defaultTrailStepId,
+): MacroViewModel | null {
   if (!macro?.series) return null
   const lookback = macroConfig.lookbacks.find((item) => item.id === lookbackId) || macroConfig.lookbacks[1]
+  const trailStep =
+    macroConfig.trailSteps.find((item) => item.id === trailStepId) ||
+    macroConfig.trailSteps.find((item) => item.id === macroConfig.defaultTrailStepId) ||
+    macroConfig.trailSteps[0]
   const asOf = latestCommonDate(macro)
   if (!asOf) return null
   const now = scoreAt(macro, asOf, lookback)
@@ -248,7 +305,7 @@ export function buildMacroView(macro: MacroSnapshot | undefined, lookbackId: str
   const regime = regimeById[now.regimeId]
   if (!regime) return null
 
-  const trajectory = monthEnds(asOf, macroConfig.trajectoryMonths)
+  const trajectory = trailDates(macro, asOf, trailStep)
     .map((date) => scoreAt(macro, date, lookback))
     .filter((point): point is RegimePoint => point != null)
 
@@ -258,6 +315,7 @@ export function buildMacroView(macro: MacroSnapshot | undefined, lookbackId: str
 
   return {
     lookback,
+    trailStep,
     asOf,
     now,
     regime,

@@ -12,7 +12,8 @@ interface MacroRegimeSectionProps {
 
 export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
   const [lookbackId, setLookbackId] = useState(macroConfig.defaultLookbackId)
-  const view = useMemo(() => buildMacroView(macro, lookbackId), [macro, lookbackId])
+  const [trailStepId, setTrailStepId] = useState(macroConfig.defaultTrailStepId)
+  const view = useMemo(() => buildMacroView(macro, lookbackId, trailStepId), [macro, lookbackId, trailStepId])
 
   if (!macro) {
     return (
@@ -40,18 +41,30 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
     )
   }
 
-  const { regime, now, lookback } = view
+  const { regime, now, lookback, trailStep } = view
 
   return (
     <>
       <div className="toolbar">
         <div className="toolbar-group">
-          <span className="toolbar-label">Lookback</span>
+          <span className="toolbar-label">Scoring lookback</span>
           {macroConfig.lookbacks.map((item) => (
             <button
               key={item.id}
               className={`chip ${item.id === lookback.id ? 'active' : ''}`}
               onClick={() => setLookbackId(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="toolbar-group">
+          <span className="toolbar-label">Marker spacing</span>
+          {macroConfig.trailSteps.map((item) => (
+            <button
+              key={item.id}
+              className={`chip ${item.id === trailStep.id ? 'active' : ''}`}
+              onClick={() => setTrailStepId(item.id)}
             >
               {item.label}
             </button>
@@ -94,7 +107,7 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
             <p>Live 2×2 map of the four EM macro regimes, with today&apos;s marker and the recent path.</p>
           </div>
         </div>
-        <RegimeMap now={now} trajectory={view.trajectory} />
+        <RegimeMap now={now} trajectory={view.trajectory} trailStep={trailStep} />
       </section>
 
       <section className="panel">
@@ -104,7 +117,7 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
             <p>EM thrives in the calm middle and gets hurt at either extreme. The marker is derived from live rates, risk, and the dollar trend.</p>
           </div>
         </div>
-        <DollarSmile now={now} trajectory={view.trajectory} />
+        <DollarSmile now={now} trajectory={view.trajectory} trailStep={trailStep} />
         <p className="regime-readout smile-readout">{view.readout}</p>
       </section>
 

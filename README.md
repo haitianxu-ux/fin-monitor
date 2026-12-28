@@ -60,7 +60,7 @@ The second tab maps live US markets onto the EM regime diagram:
 | 3. Crisis / Flight to Safety | Yields falling | Risk-off | Bad for EM risk |
 | 4. Fed / Inflation Shock | Yields rising | Risk-off | Worst for all EM |
 
-Lookback chips switch the scoring window among 3M / 6M / 1Y. The 2×2 map plots a **Now** marker and a 12-month month-end trail. The Dollar Smile places the same reading on the left safe-haven wing, calm middle, or right yield-appeal wing, with a short readout of the live drivers.
+**Scoring lookback** chips switch the regime window among 3M / 6M / 1Y. **Marker spacing** chips set the trail step: 1M keeps the past 12 month-ends, 6M plots June and December markers over the past 6 years, and 1Y plots year-end markers across the available FRED history so the multi-year path is readable. The 2×2 map plots a **Now** marker and that trail. The Dollar Smile places the same reading on the left safe-haven wing, calm middle, or right yield-appeal wing, with a short readout of the live drivers.
 
 FRED series, all keyless CSV extracts:
 
@@ -72,7 +72,7 @@ FRED series, all keyless CSV extracts:
 | `vix` | CBOE VIX | `VIXCLS` |
 | `usdBroad` | Nominal Broad US Dollar Index | `DTWEXBGS` |
 
-FRED missing values marked `.` are skipped. ICE high-yield history on FRED is currently about three years, which is enough for the 1Y lookback and 12-month trail.
+FRED missing values marked `.` are skipped. ICE high-yield history on FRED is currently about three years, which is enough for the 1Y lookback and 12-month 1M trail. Older 6M and 1Y markers still score when HY OAS is missing by falling back to S&P 500 and VIX. Other FRED series in the snapshot start in 2018.
 
 ## Architecture
 
