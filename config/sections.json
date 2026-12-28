@@ -4,6 +4,7 @@
       "id": "external-balances",
       "label": "External Balances",
       "title": "External Balances",
+      "kind": "external-balances",
       "description": "Current account and trade balances for major emerging markets. Annual World Bank series run from 2000; IMF quarterly current account and monthly goods trade continue into 2026. Annualizing the IMF quarterly current account matches the World Bank annual current account for most countries. Trade is not the same concept across sources: World Bank annual trade includes goods and services, while IMF monthly trade is goods only.",
       "indicatorIds": [
         "ca_pct_gdp_q",
@@ -17,6 +18,16 @@
       ],
       "defaultIndicatorId": "ca_pct_gdp_q",
       "kpiIndicatorId": "ca_pct_gdp_q",
+      "enabled": true
+    },
+    {
+      "id": "us-macro-dollar-smile",
+      "label": "US Macro & Dollar Smile",
+      "title": "US Macro & Dollar Smile",
+      "kind": "macro-regimes",
+      "description": "Live US rates × risk-sentiment map for emerging markets, with the Dollar Smile showing where markets sit now. The model uses FRED 10-year Treasury yields, US high-yield spreads, equities, VIX, and the broad dollar, refreshed on the scheduled GitHub Pages deploy.",
+      "indicatorIds": [],
+      "defaultIndicatorId": "",
       "enabled": true
     }
   ]

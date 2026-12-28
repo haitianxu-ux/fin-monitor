@@ -23,8 +23,10 @@ const WB_BASE = 'https://api.worldbank.org/v2'
 const IMF_DATAMAPPER_BASE = 'https://www.imf.org/external/datamapper/api/v1'
 const IMF_SDMX3_BASE = 'https://api.imf.org/external/sdmx/3.0'
 const IMF_SDMX21_BASE = 'https://api.imf.org/external/sdmx/2.1'
+const FRED_CSV_BASE = 'https://fred.stlouisfed.org/graph/fredgraph.csv'
 const USER_AGENT = 'fin-monitor/1.0 (GitHub Pages dashboard; educational use)'
 const IMF_REQUEST_GAP_MS = 350
+const FRED_START_DATE = '2018-01-01'
 
 async function readJson(filePath) {
   return JSON.parse(await readFile(filePath, 'utf8'))
@@ -632,13 +634,82 @@ function coverageReport(countries, indicators, seriesByIndicator) {
   return { missing, lags }
 }
 
+function parseFredCsv(text, fredId) {
+  const rows = parseCsv(text)
+  const observations = []
+  for (const row of rows) {
+    const date = row.observation_date || row.DATE || row.date
+    const raw = row[fredId] ?? row.VALUE ?? row.value
+    if (!date || raw == null || raw === '' || raw === '.') continue
+    const value = Number(raw)
+    if (!Number.isFinite(value)) continue
+    if (date < FRED_START_DATE) continue
+    observations.push({ date, value })
+  }
+  observations.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  return observations
+}
+
+async function fetchFredSeries(seriesConfig) {
+  const url = `${FRED_CSV_BASE}?id=${encodeURIComponent(seriesConfig.fredId)}`
+  const csvText = await fetchText(url, { accept: 'text/csv', retries: 5 })
+  const observations = parseFredCsv(csvText, seriesConfig.fredId)
+  if (!observations.length) {
+    throw new Error(`${seriesConfig.fredId}: FRED returned no usable observations`)
+  }
+  return {
+    id: seriesConfig.id,
+    fredId: seriesConfig.fredId,
+    lastUpdated: observations.at(-1)?.date || null,
+    observations,
+  }
+}
+
+async function fetchMacroSnapshot(macroConfig) {
+  const series = {}
+  const missingRequired = []
+  for (const item of macroConfig.series) {
+    process.stdout.write(`  ${item.id} (fred:${item.fredId}) ... `)
+    try {
+      const snapshot = await fetchFredSeries(item)
+      series[item.id] = snapshot
+      console.log(`${snapshot.observations.length} obs, latest ${snapshot.lastUpdated}`)
+    } catch (error) {
+      console.log(`failed: ${error.message}`)
+      if (item.required !== false) missingRequired.push(item.fredId)
+      else console.warn(`  optional FRED series ${item.fredId} unavailable`)
+    }
+  }
+
+  const hasEquity = Boolean(series.sp500?.observations?.length)
+  const hasVix = Boolean(series.vix?.observations?.length)
+  if (!hasEquity && !hasVix) {
+    missingRequired.push('SP500/VIXCLS')
+  }
+  if (missingRequired.length) {
+    throw new Error(`Missing required FRED series: ${missingRequired.join(', ')}`)
+  }
+
+  const requiredDates = macroConfig.series
+    .filter((item) => item.required !== false)
+    .map((item) => series[item.id]?.lastUpdated)
+    .filter(Boolean)
+    .sort()
+  return {
+    asOf: requiredDates[0] || null,
+    startDate: FRED_START_DATE,
+    series,
+  }
+}
+
 async function main() {
-  const [app, countriesConfig, indicatorsConfig, sectionsConfig, sourcesConfig] = await Promise.all([
+  const [app, countriesConfig, indicatorsConfig, sectionsConfig, sourcesConfig, macroConfig] = await Promise.all([
     readJson(path.join(configDir, 'app.json')),
     readJson(path.join(configDir, 'countries.json')),
     readJson(path.join(configDir, 'indicators.json')),
     readJson(path.join(configDir, 'sections.json')),
     readJson(path.join(configDir, 'sources.json')),
+    readJson(path.join(configDir, 'macro.json')),
   ])
 
   const countries = enabledCountries(countriesConfig)
@@ -710,6 +781,9 @@ async function main() {
   }
 
   const latest = buildLatest(countries, indicators, series)
+  console.log('Fetching FRED US macro series...')
+  const macro = await fetchMacroSnapshot(macroConfig)
+  if (macro.asOf) sourceUpdates.fred = macro.asOf
   const fetchedAt = new Date().toISOString()
 
   const dashboard = {
@@ -724,6 +798,7 @@ async function main() {
     sources: sourcesConfig.sources,
     series,
     latest,
+    macro,
   }
 
   await mkdir(outDir, { recursive: true })
