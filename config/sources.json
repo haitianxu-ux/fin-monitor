@@ -20,6 +20,13 @@
       "homepage": "https://data.imf.org/",
       "api": "https://api.imf.org/external/sdmx/3.0/",
       "notes": "Keyless SDMX 3.0 API for quarterly BOP and monthly IMTS series. Legacy dataservices.imf.org is retired."
+    },
+    {
+      "id": "fred",
+      "name": "FRED",
+      "homepage": "https://fred.stlouisfed.org/",
+      "api": "https://fred.stlouisfed.org/graph/fredgraph.csv",
+      "notes": "Keyless Federal Reserve Economic Data CSV extracts for US 10Y yields, HY OAS, S&P 500, VIX, and the broad dollar index."
     }
   ]
 }

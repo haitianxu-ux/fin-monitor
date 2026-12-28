@@ -4,10 +4,11 @@ Emerging markets macro dashboard, published as a static site on GitHub Pages:
 
 **https://haitianxu-ux.github.io/fin-monitor/**
 
-The monitoring view tracks **external balances** for a default set of major EM economies on a single page:
+The monitoring view tracks **external balances** for a default set of major EM economies, plus a live **US Macro & Dollar Smile** tab that shows where markets sit now:
 
 - **Annual** World Bank series from 2000 through the latest available year
 - **Quarterly** IMF current account balances and **monthly** IMF goods trade balances, including 2025–2026 observations where reported
+- **Daily FRED** US 10-year yields, high-yield OAS, S&P 500, VIX, and the broad dollar, scored into the four US rates × risk-sentiment regimes
 
 Annualizing the IMF quarterly current account matches the World Bank annual current account for most countries. South Africa is the main exception in 2023–2025. Trade is not the same concept across sources: World Bank annual trade is goods and services, while IMF monthly trade is goods only.
 
@@ -48,6 +49,31 @@ Time windows:
 - Annual: 5Y / 10Y / 20Y / All
 - Quarterly and monthly: 1Y / 3Y / 5Y / All
 
+### US Macro & Dollar Smile
+
+The second tab maps live US markets onto the EM regime diagram:
+
+| Regime | US Rates | Risk sentiment | Typical EM read |
+| --- | --- | --- | --- |
+| 1. Goldilocks / Soft Landing | Yields falling | Risk-on | Best for all EM |
+| 2. Reflation / Steady Growth | Yields rising | Risk-on | Mixed for EM |
+| 3. Crisis / Flight to Safety | Yields falling | Risk-off | Bad for EM risk |
+| 4. Fed / Inflation Shock | Yields rising | Risk-off | Worst for all EM |
+
+Lookback chips switch the scoring window among 3M / 6M / 1Y. The 2×2 map plots a **Now** marker and a 12-month month-end trail. The Dollar Smile places the same reading on the left safe-haven wing, calm middle, or right yield-appeal wing, with a short readout of the live drivers.
+
+FRED series, all keyless CSV extracts:
+
+| Dashboard id | Series | FRED code |
+| --- | --- | --- |
+| `us10y` | US 10-year Treasury yield | `DGS10` |
+| `hyOas` | ICE BofA US High Yield OAS | `BAMLH0A0HYM2` |
+| `sp500` | S&P 500 | `SP500` |
+| `vix` | CBOE VIX | `VIXCLS` |
+| `usdBroad` | Nominal Broad US Dollar Index | `DTWEXBGS` |
+
+FRED missing values marked `.` are skipped. ICE high-yield history on FRED is currently about three years, which is enough for the 1Y lookback and 12-month trail.
+
 ## Architecture
 
 ```
@@ -56,19 +82,21 @@ config/                 Declarative dashboard configuration
   countries.json        Country universe, colours, regions
   indicators.json       Series definitions, source codes, frequency, SDMX keys
   sections.json         Monitoring tabs / views
+  macro.json            FRED drivers, lookbacks, and regime copy
   sources.json          Attribution metadata
 scripts/fetch-data.mjs  Pulls public APIs and writes static JSON
 public/data/            Generated snapshot consumed by the site
 src/                    React UI (reads config + static JSON)
 ```
 
-The frontend never calls the World Bank or IMF at runtime. `npm run fetch` materializes `public/data/dashboard.json`, and the static build serves that file. GitHub Actions re-fetches on each deploy so the published site stays current.
+The frontend never calls the World Bank, IMF, or FRED at runtime. `npm run fetch` materializes `public/data/dashboard.json`, and the static build serves that file. GitHub Actions re-fetches on each deploy so the published site stays current.
 
 Supported fetch sources today:
 
 - `worldbank` — `https://api.worldbank.org/v2/` (keyless, annual)
 - `imf` without `sdmx` — `https://www.imf.org/external/datamapper/api/v1/` (keyless, annual DataMapper)
 - `imf` with `sdmx` — `https://api.imf.org/external/sdmx/3.0/` (keyless SDMX 3.0; quarterly/monthly)
+- FRED CSV — `https://fred.stlouisfed.org/graph/fredgraph.csv?id=SERIES` (keyless daily US macro series)
 
 The retired `dataservices.imf.org` CompactData service is not used.
 
@@ -197,12 +225,14 @@ The chart, tooltips, KPI cards, and snapshot table read `frequency` to label per
 
 The section tabs, indicator switcher, chart, and table are driven by this config. No UI rewrite is required for another World Bank annual view or IMF quarterly/monthly view that fits the same trajectory + snapshot layout.
 
+A section with `"kind": "macro-regimes"` renders the US Macro & Dollar Smile view instead of the country trajectory layout.
+
 ## GitHub Pages deployment
 
 The workflow in `.github/workflows/deploy.yml`:
 
-- runs on push to `main`, manual `workflow_dispatch`, and a weekly Monday cron
-- re-fetches World Bank annual data and IMF quarterly/monthly SDMX data
+- runs on push to `main`, manual `workflow_dispatch`, and a weekday cron (`17 6 * * 1-5`)
+- re-fetches World Bank annual data, IMF quarterly/monthly SDMX data, and FRED daily US macro series
 - builds with `base: '/fin-monitor/'`
 - deploys with `actions/configure-pages`, `actions/upload-pages-artifact`, and `actions/deploy-pages`
 
@@ -221,6 +251,7 @@ The published site URL is `https://haitianxu-ux.github.io/fin-monitor/`.
 - Missing current-account and trade observations are omitted rather than filled.
 - IMF % of GDP series convert quarterly GDP to USD with the IMF period-average exchange rate. Missing GDP or FX periods are linearly interpolated when both neighbors exist, otherwise carried forward. Vietnam has no IMF quarterly GDP, so annual World Bank GDP is spread evenly across quarters; monthly GDP is one-third of quarterly GDP. Estimated % of GDP readings are marked in the snapshot table.
 - Snapshot changes are year-on-year: previous year, same quarter last year, or same month last year.
+- US Macro & Dollar Smile scores use FRED daily prints. The as-of date is the latest common date across required series (`DGS10`, `BAMLH0A0HYM2`, `DTWEXBGS`). Optional `SP500` and `VIXCLS` fill the risk-sentiment blend when present.
 - USD values are stored in raw dollars and displayed in billions.
 - IMF SDMX `OBS_VALUE` fields are already in US dollars; `SCALE=6` is publication metadata and is not applied again.
 - Attribution and the fetch timestamp are shown in the dashboard header and footer.

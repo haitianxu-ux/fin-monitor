@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # Weekly refresh: Mondays 06:17 UTC
-    - cron: "17 6 * * 1"
+    # Weekday refresh: 06:17 UTC, so FRED daily prints land on the live site
+    - cron: "17 6 * * 1-5"
 
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Fetch latest World Bank and IMF macro data
+      - name: Fetch latest World Bank, IMF, and FRED macro data
         id: fetch
         continue-on-error: true
         run: npm run fetch

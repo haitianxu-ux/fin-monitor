@@ -1,0 +1,159 @@
+{
+  "id": "us-macro-dollar-smile",
+  "title": "US Macro & Dollar Smile",
+  "defaultLookbackId": "6m",
+  "trajectoryMonths": 12,
+  "lookbacks": [
+    { "id": "3m", "label": "3M", "months": 3 },
+    { "id": "6m", "label": "6M", "months": 6 },
+    { "id": "1y", "label": "1Y", "months": 12 }
+  ],
+  "series": [
+    {
+      "id": "us10y",
+      "fredId": "DGS10",
+      "label": "US 10-year Treasury yield",
+      "shortLabel": "US 10Y",
+      "unit": "percent",
+      "unitLabel": "%",
+      "decimals": 2,
+      "role": "rates",
+      "required": true,
+      "higherIsRiskOff": false,
+      "notes": "Market yield on 10-year US Treasuries. Falling yields mark a US rates bullish / bond rally regime."
+    },
+    {
+      "id": "hyOas",
+      "fredId": "BAMLH0A0HYM2",
+      "label": "ICE BofA US High Yield OAS",
+      "shortLabel": "HY OAS",
+      "unit": "percent",
+      "unitLabel": "%",
+      "decimals": 2,
+      "role": "risk",
+      "required": true,
+      "higherIsRiskOff": true,
+      "notes": "US high-yield option-adjusted spread. Wider spreads signal risk-off credit stress. FRED currently publishes about three years of this ICE series."
+    },
+    {
+      "id": "sp500",
+      "fredId": "SP500",
+      "label": "S&P 500",
+      "shortLabel": "S&P 500",
+      "unit": "index",
+      "unitLabel": "index",
+      "decimals": 2,
+      "role": "risk",
+      "required": false,
+      "higherIsRiskOff": false,
+      "notes": "US equity benchmark used as the risk-on / risk-off equity gauge."
+    },
+    {
+      "id": "vix",
+      "fredId": "VIXCLS",
+      "label": "CBOE VIX",
+      "shortLabel": "VIX",
+      "unit": "index",
+      "unitLabel": "index",
+      "decimals": 2,
+      "role": "risk",
+      "required": false,
+      "higherIsRiskOff": true,
+      "notes": "Equity implied volatility. Rising or elevated VIX confirms risk-off conditions."
+    },
+    {
+      "id": "usdBroad",
+      "fredId": "DTWEXBGS",
+      "label": "Nominal Broad US Dollar Index",
+      "shortLabel": "USD Broad",
+      "unit": "index",
+      "unitLabel": "index",
+      "decimals": 2,
+      "role": "usd",
+      "required": true,
+      "higherIsRiskOff": false,
+      "notes": "Federal Reserve trade-weighted dollar versus a broad set of trading partners."
+    }
+  ],
+  "regimes": [
+    {
+      "id": "goldilocks",
+      "number": 1,
+      "name": "Goldilocks / Soft Landing",
+      "shortName": "Goldilocks",
+      "tone": "best",
+      "badge": "Best for All EM",
+      "takeaway": "Best for all EM · EMFX ↑ · Credit ↑ · Local Rates ↑",
+      "rates": "bullish",
+      "risk": "on",
+      "summary": "Cooling inflation and gentle Fed cuts while growth holds up. Cheaper USD funding and strong risk appetite draw capital into EM.",
+      "implications": {
+        "emfx": { "label": "EMFX", "mark": "↑", "tone": "up" },
+        "emCredit": { "label": "EM Credit", "mark": "↑", "tone": "up" },
+        "emLocalRates": { "label": "EM Local Rates", "mark": "↑", "tone": "up" },
+        "usd": { "label": "USD", "mark": "↓", "tone": "down" }
+      }
+    },
+    {
+      "id": "reflation",
+      "number": 2,
+      "name": "Reflation / Steady Growth",
+      "shortName": "Reflation",
+      "tone": "mixed",
+      "badge": "Mixed for EM",
+      "takeaway": "Mixed · EMFX/Credit →/↑ · Local Rates ↓",
+      "rates": "bearish",
+      "risk": "on",
+      "summary": "Yields rise gradually on healthy global growth. Exports and tighter spreads support EMFX and credit, but local bonds face duration drag.",
+      "implications": {
+        "emfx": { "label": "EMFX", "mark": "→/↑", "tone": "mixed" },
+        "emCredit": { "label": "EM Credit", "mark": "→/↑", "tone": "mixed" },
+        "emLocalRates": { "label": "EM Local Rates", "mark": "↓", "tone": "down" },
+        "usd": { "label": "USD", "mark": "→/↑", "tone": "mixed" }
+      }
+    },
+    {
+      "id": "crisis",
+      "number": 3,
+      "name": "Crisis / Flight to Safety",
+      "shortName": "Crisis",
+      "tone": "bad",
+      "badge": "Bad for EM Risk",
+      "takeaway": "Bad for EM risk · EMFX ↓ · Credit ↓ · Local Rates ↔",
+      "rates": "bullish",
+      "risk": "off",
+      "summary": "Recession scare or global shock. Capital flees EM into USD and Treasuries — safe-haven demand strengthens USD even as US yields drop.",
+      "implications": {
+        "emfx": { "label": "EMFX", "mark": "↓", "tone": "down" },
+        "emCredit": { "label": "EM Credit", "mark": "↓", "tone": "down" },
+        "emLocalRates": { "label": "EM Local Rates", "mark": "→/↓", "tone": "mixed" },
+        "usd": { "label": "USD", "mark": "↑", "tone": "up" }
+      }
+    },
+    {
+      "id": "inflation-shock",
+      "number": 4,
+      "name": "Fed / Inflation Shock",
+      "shortName": "Inflation Shock",
+      "tone": "worst",
+      "badge": "Worst for All EM",
+      "takeaway": "Worst for all EM · EMFX ↓ · Credit ↓ · Local Rates ↓",
+      "rates": "bearish",
+      "risk": "off",
+      "summary": "Sharp US yield spike and aggressive tightening ('taper tantrum'). Higher funding costs, wider spreads, and capital outflows hit all EM assets.",
+      "implications": {
+        "emfx": { "label": "EMFX", "mark": "↓", "tone": "down" },
+        "emCredit": { "label": "EM Credit", "mark": "↓", "tone": "down" },
+        "emLocalRates": { "label": "EM Local Rates", "mark": "↓", "tone": "down" },
+        "usd": { "label": "USD", "mark": "↑", "tone": "up" }
+      }
+    }
+  ],
+  "methodology": [
+    "US Rates axis: change in the 10-year Treasury yield over the selected lookback. Falling yields = US Rates Bullish (left). Rising yields = US Rates Bearish (right).",
+    "Risk Sentiment axis: blend of US HY OAS, S&P 500, and VIX over the same lookback, with a smaller weight on spread and volatility levels so still-calm markets are not labelled a crisis after a modest widening.",
+    "The Now marker uses the latest common FRED date. The trailing path plots month-end readings over the past 12 months, each scored with the same lookback window.",
+    "Dollar Smile position maps crisis / risk-off to the left safe-haven wing, goldilocks to the calm middle, and rising US yields or hawkish reflation to the right yield-appeal wing.",
+    "Holiday gaps and FRED missing values marked '.' are skipped. Driver cards use the common as-of date so levels and lookback changes match the regime call. USD Broad can lag the other daily series by a few sessions."
+  ]
+}

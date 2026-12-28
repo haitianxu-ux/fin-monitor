@@ -18,7 +18,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Fetch World Bank and IMF data
+      - name: Fetch World Bank, IMF, and FRED data
         run: npm run fetch
       - name: Build with GitHub Pages base path
         env:
