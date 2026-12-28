@@ -16,9 +16,11 @@ export interface PlacedLabel {
   anchor: 'start' | 'middle' | 'end'
 }
 
-export function shortTrailLabel(date: string, asOf: string, trail: RegimePoint[]): string {
+export function shortTrailLabel(date: string, asOf: string, trail: RegimePoint[], stepMonths = 1): string {
   const [year, month, day] = date.split('-').map(Number)
   const monthLabel = MONTHS[month - 1] || date
+  if (stepMonths >= 12) return String(year)
+  if (stepMonths >= 6) return `${monthLabel} ${String(year).slice(2)}`
   const years = new Set(trail.map((point) => point.date.slice(0, 4)))
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
   const isAsOf = date === asOf
@@ -27,6 +29,34 @@ export function shortTrailLabel(date: string, asOf: string, trail: RegimePoint[]
   }
   if (years.size > 1) return `${monthLabel} '${String(year).slice(2)}`
   return monthLabel
+}
+
+export function trailCaption(stepMonths: number, historyMonths: number, markerCount: number): string {
+  if (stepMonths >= 12) {
+    return `Each dated marker is a year-end reading across the available FRED history (${markerCount} points), plus the latest print. Hover a marker for the exact date and driver moves.`
+  }
+  if (stepMonths >= 6) {
+    return `Each dated marker is a June or December reading over the past ${Math.round(historyMonths / 12)} years (${markerCount} points), plus the latest print. Hover a marker for the exact date and driver moves.`
+  }
+  return `Each dated marker is a month-end reading over the past ${historyMonths} months. Hover a marker for the exact date and driver moves.`
+}
+
+export function trailLegendOldest(stepMonths: number): string {
+  if (stepMonths >= 12) return 'Oldest year'
+  if (stepMonths >= 6) return 'Oldest half-year'
+  return 'Oldest month'
+}
+
+export function trailLegendLater(stepMonths: number): string {
+  if (stepMonths >= 12) return 'Later years'
+  if (stepMonths >= 6) return 'Later half-years'
+  return 'Later months'
+}
+
+export function trailLegendPrior(stepMonths: number): string {
+  if (stepMonths >= 12) return 'Prior year-end positions'
+  if (stepMonths >= 6) return 'Prior half-year positions'
+  return 'Prior month-end positions'
 }
 
 export function nowCallout(date: string): string {
@@ -90,6 +120,16 @@ export function placeTrailLabels(
     { dx: -18, dy: 22, anchor: 'end' },
     { dx: 0, dy: -34, anchor: 'middle' },
     { dx: 0, dy: 38, anchor: 'middle' },
+    { dx: 24, dy: -10, anchor: 'start' },
+    { dx: -24, dy: -10, anchor: 'end' },
+    { dx: 24, dy: 16, anchor: 'start' },
+    { dx: -24, dy: 16, anchor: 'end' },
+    { dx: 0, dy: -46, anchor: 'middle' },
+    { dx: 0, dy: 50, anchor: 'middle' },
+    { dx: 28, dy: -28, anchor: 'start' },
+    { dx: -28, dy: -28, anchor: 'end' },
+    { dx: 28, dy: 32, anchor: 'start' },
+    { dx: -28, dy: 32, anchor: 'end' },
   ]
 
   points.forEach((point) => {
@@ -104,6 +144,7 @@ export function placeTrailLabels(
       return preferAbove
     })
     let chosen: PlacedLabel | null = null
+    let bestScore = Number.POSITIVE_INFINITY
     for (const offset of ranked) {
       const candidate: PlacedLabel = {
         x: point.x + offset.dx,
@@ -118,14 +159,33 @@ export function placeTrailLabels(
         box.y + box.height <= bounds.bottom
       if (!inside) continue
       if (occupied.some((item) => overlaps(box, item))) continue
-      chosen = candidate
-      occupied.push(box)
-      break
+      const cx = box.x + box.width / 2
+      const cy = box.y + box.height / 2
+      const ownDist = Math.hypot(cx - point.x, cy - point.y)
+      const nearestOther = points.reduce((best, other, otherIndex) => {
+        if (otherIndex === index) return best
+        return Math.min(best, Math.hypot(cx - other.x, cy - other.y))
+      }, Number.POSITIVE_INFINITY)
+      const stolen = nearestOther + 4 < ownDist ? 40 : 0
+      const score = ownDist + stolen
+      if (score < bestScore) {
+        bestScore = score
+        chosen = candidate
+      }
     }
     if (!chosen) {
-      const fallbacks = [36, -36, 48, -48, 60, -60]
-      for (const dy of fallbacks) {
-        const candidate: PlacedLabel = { x: point.x, y: point.y + dy, anchor: 'middle' }
+      const fallbacks: Array<{ dx: number; dy: number; anchor: PlacedLabel['anchor'] }> = []
+      for (const dy of [36, -36, 48, -48, 60, -60, 72, -72]) {
+        fallbacks.push({ dx: 0, dy, anchor: 'middle' })
+        fallbacks.push({ dx: 22, dy, anchor: 'start' })
+        fallbacks.push({ dx: -22, dy, anchor: 'end' })
+      }
+      for (const offset of fallbacks) {
+        const candidate: PlacedLabel = {
+          x: point.x + offset.dx,
+          y: point.y + offset.dy,
+          anchor: offset.anchor,
+        }
         const box = boxFor(candidate, width, height)
         const inside =
           box.x >= bounds.left &&
@@ -140,8 +200,8 @@ export function placeTrailLabels(
     }
     if (!chosen) {
       chosen = {
-        x: point.x,
-        y: Math.min(bounds.bottom - 2, Math.max(bounds.top + 12, point.y + 42)),
+        x: Math.min(bounds.right - width / 2, Math.max(bounds.left + width / 2, point.x)),
+        y: Math.min(bounds.bottom - 2, Math.max(bounds.top + 12, point.y + (index % 2 === 0 ? -46 : 50))),
         anchor: 'middle',
       }
     }

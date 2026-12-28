@@ -2,6 +2,7 @@ export type RegionId = 'em-asia' | 'latam' | 'emea' | string
 export type Frequency = 'annual' | 'quarterly' | 'monthly'
 export type SectionKind = 'external-balances' | 'macro-regimes'
 export type MacroLookbackId = '3m' | '6m' | '1y' | string
+export type MacroTrailStepId = '1m' | '6m' | '1y' | string
 export type RatesRegime = 'bullish' | 'bearish'
 export type RiskRegime = 'on' | 'off'
 export type RegimeId = 'goldilocks' | 'reflation' | 'crisis' | 'inflation-shock'
@@ -103,6 +104,13 @@ export interface MacroLookbackConfig {
   months: number
 }
 
+export interface MacroTrailStepConfig {
+  id: MacroTrailStepId
+  label: string
+  months: number
+  historyMonths?: number | null
+}
+
 export interface MacroSeriesConfig {
   id: string
   fredId: string
@@ -146,8 +154,10 @@ export interface MacroConfig {
   id: string
   title: string
   defaultLookbackId: MacroLookbackId
+  defaultTrailStepId: MacroTrailStepId
   trajectoryMonths: number
   lookbacks: MacroLookbackConfig[]
+  trailSteps: MacroTrailStepConfig[]
   series: MacroSeriesConfig[]
   regimes: MacroRegimeConfig[]
   methodology: string[]

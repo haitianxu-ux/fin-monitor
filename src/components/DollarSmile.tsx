@@ -1,16 +1,25 @@
 import { useMemo, useState } from 'react'
 import type { RegimePoint } from '../lib/macro'
-import { nowCallout, placeTrailLabels, shortTrailLabel, trailFill, trailTooltipLines } from '../lib/chartLabels'
+import type { MacroTrailStepConfig } from '../types'
+import {
+  nowCallout,
+  placeTrailLabels,
+  shortTrailLabel,
+  trailFill,
+  trailLegendPrior,
+  trailTooltipLines,
+} from '../lib/chartLabels'
 import { ChartHoverCard } from './ChartHoverCard'
 
 interface DollarSmileProps {
   now: RegimePoint
   trajectory: RegimePoint[]
+  trailStep: MacroTrailStepConfig
 }
 
 const WIDTH = 720
-const HEIGHT = 280
-const PAD = { top: 28, right: 28, bottom: 28, left: 28 }
+const HEIGHT = 320
+const PAD = { top: 32, right: 28, bottom: 36, left: 28 }
 
 function smileY(x: number): number {
   return 0.16 + 0.68 * (1 - x * x)
@@ -26,7 +35,7 @@ function yPos(smileX: number): number {
   return PAD.top + smileY(smileX) * inner
 }
 
-export function DollarSmile({ now, trajectory }: DollarSmileProps) {
+export function DollarSmile({ now, trajectory, trailStep }: DollarSmileProps) {
   const [hover, setHover] = useState<{ point: RegimePoint; x: number; y: number } | null>(null)
   const curve = Array.from({ length: 81 }, (_, index) => {
     const smileX = -1 + (index / 80) * 2
@@ -34,7 +43,7 @@ export function DollarSmile({ now, trajectory }: DollarSmileProps) {
   }).join(' ')
   const asOf = now.date
   const history = trajectory.slice(0, -1)
-  const labels = history.map((point) => shortTrailLabel(point.date, asOf, trajectory))
+  const labels = history.map((point) => shortTrailLabel(point.date, asOf, trajectory, trailStep.months))
   const nowX = xPos(now.smileX)
   const nowY = yPos(now.smileX)
   const nowLabelY = nowY > HEIGHT * 0.5 ? nowY - 26 : nowY + 30
@@ -56,6 +65,10 @@ export function DollarSmile({ now, trajectory }: DollarSmileProps) {
             height: 18,
           },
           { x: nowX - 12, y: nowY - 12, width: 24, height: 24 },
+          ...Array.from({ length: 41 }, (_, index) => {
+            const smileX = -1 + (index / 40) * 2
+            return { x: xPos(smileX) - 5, y: yPos(smileX) - 5, width: 10, height: 10 }
+          }),
         ],
       ),
     [history, labels, now.smileX, nowLabelX, nowLabelY, nowX, nowY],
@@ -163,7 +176,7 @@ export function DollarSmile({ now, trajectory }: DollarSmileProps) {
           <i className="legend-dot legend-dot-now" /> {nowCallout(now.date)}
         </span>
         <span>
-          <i className="legend-ring" /> Prior month-end positions
+          <i className="legend-ring" /> {trailLegendPrior(trailStep.months)}
         </span>
         <span>
           <i className="legend-tick" /> Reference zone marks
@@ -171,6 +184,13 @@ export function DollarSmile({ now, trajectory }: DollarSmileProps) {
       </div>
       <p className="smile-axis-caption">
         ← Severe recession / risk-off · Moderate growth / disinflation · Strong US / inflation spike →
+      </p>
+      <p className="chart-caption">
+        {trailStep.months >= 12
+          ? 'Prior markers are year-end readings across the available FRED history. Hover a marker for the exact date and driver moves.'
+          : trailStep.months >= 6
+            ? `Prior markers are June and December readings over the past ${Math.round((trailStep.historyMonths || 72) / 12)} years. Hover a marker for the exact date and driver moves.`
+            : `Prior markers are month-end readings over the past ${trailStep.historyMonths || 12} months. Hover a marker for the exact date and driver moves.`}
       </p>
     </div>
   )
