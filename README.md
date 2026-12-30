@@ -60,7 +60,7 @@ The second tab maps live US markets onto the EM regime diagram:
 | 3. Crisis / Flight to Safety | Yields falling | Risk-off | Bad for EM risk |
 | 4. Fed / Inflation Shock | Yields rising | Risk-off | Worst for all EM |
 
-**Scoring lookback** chips switch the regime window among 3M / 6M / 1Y. **Marker spacing** chips set the trail step: 1M keeps the past 12 month-ends, 6M plots June and December markers over the past 6 years, and 1Y plots year-end markers across the available FRED history so the multi-year path is readable. The 2×2 map plots a **Now** marker and that trail. The Dollar Smile places the same reading on the left safe-haven wing, calm middle, or right yield-appeal wing, with a short readout of the live drivers.
+**Scoring lookback** chips switch the regime window among 3M / 6M / 1Y. The US Rates axis compares the 30-day average 10-year yield with its lookback average. Risk sentiment is 60% absolute stress — VIX, HY OAS, and S&P 500 drawdown from the trailing 1-year high — and 40% momentum from 30-day vs lookback rolling averages. A **3M · 6M · 1Y Regime Summary** strip scores all three windows from the same snapshot: Tactical (3M), Medium-term (6M), and Cyclical (1Y). Each card shows the regime, Dollar Smile zone, and compact 10Y / HY OAS / S&P 500 / USD rolling-average moves. Clicking a card switches the active lookback used by the regime map, Dollar Smile, and driver cards, and a one-line note says whether the three horizons agree or why they diverge. **Marker spacing** chips set the trail step: 1M keeps the past 12 month-ends, 6M plots June and December markers over the past 6 years, and 1Y plots year-end markers across the available FRED history so the multi-year path is readable. The 2×2 map plots a **Now** marker and that trail. The Dollar Smile places the same reading on the left safe-haven wing, calm middle, or right yield-appeal wing, with a short readout of the live drivers.
 
 FRED series, all keyless CSV extracts:
 
@@ -252,7 +252,7 @@ The published site URL is `https://haitianxu-ux.github.io/fin-monitor/`.
 - Missing current-account and trade observations are omitted rather than filled.
 - IMF % of GDP series convert quarterly GDP to USD with the IMF period-average exchange rate. Missing GDP or FX periods are linearly interpolated when both neighbors exist, otherwise carried forward. Vietnam has no IMF quarterly GDP, so annual World Bank GDP is spread evenly across quarters; monthly GDP is one-third of quarterly GDP. Estimated % of GDP readings are marked in the snapshot table.
 - Snapshot changes are year-on-year: previous year, same quarter last year, or same month last year.
-- US Macro & Dollar Smile scores use FRED daily prints. The as-of date is the latest common date across required series (`DGS10`, `BAMLH0A0HYM2`, `DTWEXBGS`). Optional `SP500` and `VIXCLS` fill the risk-sentiment blend when present.
+- US Macro & Dollar Smile scores use FRED daily prints. The as-of date is the latest common date across required series (`DGS10`, `BAMLH0A0HYM2`, `DTWEXBGS`). Risk blends absolute VIX, HY OAS, and S&P 500 drawdown with 30-day vs lookback rolling-average trend. When HY OAS is missing on older dates, the blend re-weights across S&P 500 and VIX.
 - USD values are stored in raw dollars and displayed in billions.
 - IMF SDMX `OBS_VALUE` fields are already in US dollars; `SCALE=6` is publication metadata and is not applied again.
 - Attribution and the fetch timestamp are shown in the dashboard header and footer.

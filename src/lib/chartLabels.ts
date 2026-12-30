@@ -74,11 +74,12 @@ export function trailTooltipLines(point: RegimePoint): string[] {
   const regime = regimeById[point.regimeId]
   const lines = [point.date]
   if (regime) lines.push(`${regime.number}. ${regime.name}`)
-  if (point.yieldChangePp != null) lines.push(`US 10Y ${formatSigned(point.yieldChangePp * 100, 0, ' bp')}`)
-  if (point.hyChangePp != null) lines.push(`HY OAS ${formatSigned(point.hyChangePp * 100, 0, ' bp')}`)
-  if (point.spxReturn != null) lines.push(`S&P 500 ${formatSigned(point.spxReturn * 100, 1, '%')}`)
-  if (point.vixChange != null) lines.push(`VIX ${formatSigned(point.vixChange, 1)}`)
-  if (point.usdReturn != null) lines.push(`USD Broad ${formatSigned(point.usdReturn * 100, 1, '%')}`)
+  if (point.yieldChangePp != null) lines.push(`US 10Y 30d vs lookback ${formatSigned(point.yieldChangePp * 100, 0, ' bp')}`)
+  if (point.hyLevel != null) lines.push(`HY OAS ${point.hyLevel.toFixed(2)}%`)
+  if (point.hyChangePp != null) lines.push(`HY OAS 30d vs lookback ${formatSigned(point.hyChangePp * 100, 0, ' bp')}`)
+  if (point.spxDrawdown != null) lines.push(`S&P 500 vs 1Y high ${formatSigned(point.spxDrawdown * 100, 1, '%')}`)
+  if (point.vixLevel != null) lines.push(`VIX ${point.vixLevel.toFixed(1)}`)
+  if (point.usdReturn != null) lines.push(`USD Broad 30d vs lookback ${formatSigned(point.usdReturn * 100, 1, '%')}`)
   return lines
 }
 
