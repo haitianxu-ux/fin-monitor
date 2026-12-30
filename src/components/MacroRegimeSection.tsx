@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { macroConfig } from '../lib/config'
-import { buildMacroView } from '../lib/macro'
+import { buildHorizonOverview, buildMacroView } from '../lib/macro'
 import type { MacroSnapshot } from '../types'
 import { DollarSmile } from './DollarSmile'
 import { DriverStrip } from './DriverStrip'
+import { HorizonSummaryStrip } from './HorizonSummaryStrip'
 import { RegimeMap } from './RegimeMap'
 
 interface MacroRegimeSectionProps {
@@ -14,6 +15,7 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
   const [lookbackId, setLookbackId] = useState(macroConfig.defaultLookbackId)
   const [trailStepId, setTrailStepId] = useState(macroConfig.defaultTrailStepId)
   const view = useMemo(() => buildMacroView(macro, lookbackId, trailStepId), [macro, lookbackId, trailStepId])
+  const overview = useMemo(() => buildHorizonOverview(macro), [macro])
 
   if (!macro) {
     return (
@@ -75,6 +77,10 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
           <span className="pill">FRED daily</span>
         </div>
       </div>
+
+      {overview ? (
+        <HorizonSummaryStrip overview={overview} activeLookbackId={lookback.id} onSelectLookback={setLookbackId} />
+      ) : null}
 
       <section className={`panel regime-summary tone-${regime.tone}`}>
         <div className="regime-summary-head">

@@ -60,7 +60,7 @@ The second tab maps live US markets onto the EM regime diagram:
 | 3. Crisis / Flight to Safety | Yields falling | Risk-off | Bad for EM risk |
 | 4. Fed / Inflation Shock | Yields rising | Risk-off | Worst for all EM |
 
-**Scoring lookback** chips switch the regime window among 3M / 6M / 1Y. **Marker spacing** chips set the trail step: 1M keeps the past 12 month-ends, 6M plots June and December markers over the past 6 years, and 1Y plots year-end markers across the available FRED history so the multi-year path is readable. The 2×2 map plots a **Now** marker and that trail. The Dollar Smile places the same reading on the left safe-haven wing, calm middle, or right yield-appeal wing, with a short readout of the live drivers.
+**Scoring lookback** chips switch the regime window among 3M / 6M / 1Y. A **3M · 6M · 1Y Regime Summary** strip scores all three windows from the same snapshot: Tactical (3M), Medium-term (6M), and Cyclical (1Y). Each card shows the regime, Dollar Smile zone, and compact 10Y / HY OAS / S&P 500 / USD moves. Clicking a card switches the active lookback used by the regime map, Dollar Smile, and driver cards, and a one-line note says whether the three horizons agree or why they diverge. **Marker spacing** chips set the trail step: 1M keeps the past 12 month-ends, 6M plots June and December markers over the past 6 years, and 1Y plots year-end markers across the available FRED history so the multi-year path is readable. The 2×2 map plots a **Now** marker and that trail. The Dollar Smile places the same reading on the left safe-haven wing, calm middle, or right yield-appeal wing, with a short readout of the live drivers.
 
 FRED series, all keyless CSV extracts:
 

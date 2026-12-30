@@ -44,6 +44,35 @@ export interface MacroViewModel {
   readout: string
 }
 
+export type SmileZoneId = 'left' | 'middle' | 'right'
+
+export interface SmileZone {
+  id: SmileZoneId
+  label: string
+}
+
+export interface HorizonSummary {
+  lookback: MacroLookbackConfig
+  role: string
+  now: RegimePoint
+  regime: MacroRegimeConfig
+  smileZone: SmileZone
+}
+
+export interface HorizonOverview {
+  asOf: string
+  horizons: HorizonSummary[]
+  alignmentNote: string
+}
+
+const SMILE_ZONE_CUT = 1 / 3
+
+const LOOKBACK_ROLES: Record<string, string> = {
+  '3m': 'Tactical',
+  '6m': 'Medium-term',
+  '1y': 'Cyclical',
+}
+
 function clamp(value: number, min = -1, max = 1): number {
   return Math.max(min, Math.min(max, value))
 }
@@ -250,6 +279,66 @@ function formatSigned(value: number, decimals: number, suffix = ''): string {
   return `${sign}${Math.abs(rounded).toFixed(decimals)}${suffix}`
 }
 
+export function smileZoneFor(smileX: number, regimeId?: RegimeId): SmileZone {
+  if (regimeId === 'crisis') return { id: 'left', label: 'Left · safe-haven wing' }
+  if (regimeId === 'goldilocks') return { id: 'middle', label: 'Calm middle' }
+  if (regimeId === 'reflation' || regimeId === 'inflation-shock') {
+    return { id: 'right', label: 'Right · yield-appeal wing' }
+  }
+  if (smileX < -SMILE_ZONE_CUT) return { id: 'left', label: 'Left · safe-haven wing' }
+  if (smileX > SMILE_ZONE_CUT) return { id: 'right', label: 'Right · yield-appeal wing' }
+  return { id: 'middle', label: 'Calm middle' }
+}
+
+export function lookbackRole(lookback: MacroLookbackConfig): string {
+  return lookback.role || LOOKBACK_ROLES[lookback.id] || lookback.label
+}
+
+export function formatHorizonYield(changePp: number | null): string {
+  if (changePp == null) return '—'
+  return formatSigned(changePp * 100, 0, ' bp')
+}
+
+export function formatHorizonReturn(change: number | null): string {
+  if (change == null) return '—'
+  return formatSigned(change * 100, 1, '%')
+}
+
+function regimePhrase(regime: MacroRegimeConfig): string {
+  return `${regime.number}. ${regime.shortName}`
+}
+
+export function buildAlignmentNote(horizons: HorizonSummary[]): string {
+  if (horizons.length < 2) return 'Horizon scores are incomplete for this snapshot.'
+
+  const byId = Object.fromEntries(horizons.map((item) => [item.lookback.id, item]))
+  const tactical = byId['3m']
+  const medium = byId['6m']
+  const cyclical = byId['1y']
+  const unique = new Set(horizons.map((item) => item.regime.id))
+
+  if (unique.size === 1 && horizons.length === 3) {
+    return `All three horizons agree: Tactical, Medium-term, and Cyclical currently map to ${regimePhrase(horizons[0].regime)}.`
+  }
+
+  if (tactical && medium && cyclical) {
+    if (medium.regime.id === cyclical.regime.id && tactical.regime.id !== medium.regime.id) {
+      return `The 3M tactical window reads ${regimePhrase(tactical.regime)}, while the broader 6M and 1Y horizons still show ${regimePhrase(medium.regime)}.`
+    }
+    if (tactical.regime.id === medium.regime.id && cyclical.regime.id !== tactical.regime.id) {
+      return `The 1Y cyclical window reads ${regimePhrase(cyclical.regime)}, while the shorter 3M and 6M horizons show ${regimePhrase(tactical.regime)}.`
+    }
+    if (tactical.regime.id === cyclical.regime.id && medium.regime.id !== tactical.regime.id) {
+      return `The 6M medium-term window reads ${regimePhrase(medium.regime)}, while 3M and 1Y both show ${regimePhrase(tactical.regime)}.`
+    }
+    return `The three horizons diverge: 3M is ${regimePhrase(tactical.regime)}, 6M is ${regimePhrase(medium.regime)}, and 1Y is ${regimePhrase(cyclical.regime)}.`
+  }
+
+  return `The scored horizons diverge: ${horizons
+    .map((item) => `${item.lookback.label} is ${regimePhrase(item.regime)}`)
+    .join(', ')}.`
+}
+
 function buildReadout(now: RegimePoint, lookback: MacroLookbackConfig, regime: MacroRegimeConfig): string {
   const yieldText =
     now.yieldChangePp == null
@@ -285,6 +374,35 @@ function buildReadout(now: RegimePoint, lookback: MacroLookbackConfig, regime: M
   }
 
   return `${yieldText} over ${lookback.label}, ${hyText}, and ${equityText}. ${usdText} over the same window. Markets currently map to ${regime.number}. ${regime.name}. ${smileWhy}`
+}
+
+export function buildHorizonOverview(macro: MacroSnapshot | undefined): HorizonOverview | null {
+  if (!macro?.series) return null
+  const asOf = latestCommonDate(macro)
+  if (!asOf) return null
+
+  const horizons = macroConfig.lookbacks
+    .map((lookback) => {
+      const now = scoreAt(macro, asOf, lookback)
+      if (!now) return null
+      const regime = regimeById[now.regimeId]
+      if (!regime) return null
+      return {
+        lookback,
+        role: lookbackRole(lookback),
+        now,
+        regime,
+        smileZone: smileZoneFor(now.smileX, now.regimeId),
+      } satisfies HorizonSummary
+    })
+    .filter((item): item is HorizonSummary => item != null)
+
+  if (!horizons.length) return null
+  return {
+    asOf,
+    horizons,
+    alignmentNote: buildAlignmentNote(horizons),
+  }
 }
 
 export function buildMacroView(

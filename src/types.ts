@@ -102,6 +102,7 @@ export interface MacroLookbackConfig {
   id: MacroLookbackId
   label: string
   months: number
+  role?: string
 }
 
 export interface MacroTrailStepConfig {
