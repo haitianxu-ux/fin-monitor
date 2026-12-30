@@ -13,8 +13,9 @@ export function HorizonSummaryStrip({ overview, activeLookbackId, onSelectLookba
         <div>
           <h2>3M · 6M · 1Y Regime Summary</h2>
           <p>
-            Tactical, medium-term, and cyclical windows scored from the same FRED snapshot as of {overview.asOf}. Click a
-            card to switch the lookback used below.
+            Tactical, medium-term, and cyclical windows scored from the same FRED snapshot as of {overview.asOf}. Risk
+            blends absolute stress with 30-day vs lookback rolling averages. Click a card to switch the lookback used
+            below.
           </p>
         </div>
       </div>

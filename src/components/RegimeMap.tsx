@@ -199,7 +199,7 @@ export function RegimeMap({ now, trajectory, trailStep }: RegimeMapProps) {
         <span>Arrows follow the path toward Now</span>
       </div>
       <p className="chart-caption">
-        Horizontal axis: US 10-year yield change. Vertical axis: risk sentiment from HY spreads, equities, and VIX.{' '}
+        Horizontal axis: 30-day vs lookback average of the US 10-year yield. Vertical axis: 60% absolute stress (VIX, HY OAS, S&P 500 drawdown) and 40% rolling-average trend.{' '}
         {trailCaption(trailStep.months, trailStep.historyMonths || macroConfig.trajectoryMonths, trajectory.length)}
       </p>
     </div>

@@ -31,6 +31,9 @@ export interface RegimePoint {
   spxReturn: number | null
   vixChange: number | null
   usdReturn: number | null
+  spxDrawdown: number | null
+  vixLevel: number | null
+  hyLevel: number | null
 }
 
 export interface MacroViewModel {
@@ -66,11 +69,19 @@ export interface HorizonOverview {
 }
 
 const SMILE_ZONE_CUT = 1 / 3
+const RECENT_AVERAGE_DAYS = 30
+const DRAWDOWN_MONTHS = 12
 
 const LOOKBACK_ROLES: Record<string, string> = {
   '3m': 'Tactical',
   '6m': 'Medium-term',
   '1y': 'Cyclical',
+}
+
+const ABSOLUTE_WEIGHTS = {
+  hyOas: 0.4,
+  sp500: 0.35,
+  vix: 0.25,
 }
 
 function clamp(value: number, min = -1, max = 1): number {
@@ -87,6 +98,12 @@ export function shiftDateMonths(date: string, months: number): string {
   const lastDay = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, 0)).getUTCDate()
   const nextDay = Math.min(day, lastDay)
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(nextDay).padStart(2, '0')}`
+}
+
+export function shiftDateDays(date: string, days: number): string {
+  const [year, month, day] = date.split('-').map(Number)
+  const shifted = new Date(Date.UTC(year, month - 1, day + days))
+  return shifted.toISOString().slice(0, 10)
 }
 
 export function observationOnOrBefore(points: MacroObservation[], date: string): MacroObservation | null {
@@ -120,6 +137,70 @@ function latestCommonDate(macro: MacroSnapshot): string | null {
   return dates.sort()[0]
 }
 
+function observationsInRange(points: MacroObservation[], start: string, end: string, inclusiveStart = true): MacroObservation[] {
+  return points.filter((point) => (inclusiveStart ? point.date >= start : point.date > start) && point.date <= end)
+}
+
+function averageValue(points: MacroObservation[]): number | null {
+  if (!points.length) return null
+  return points.reduce((sum, point) => sum + point.value, 0) / points.length
+}
+
+function rollingAverage(points: MacroObservation[], asOf: string, days: number): number | null {
+  const start = shiftDateDays(asOf, -days)
+  const window = observationsInRange(points, start, asOf, false)
+  if (window.length) return averageValue(window)
+  return observationOnOrBefore(points, asOf)?.value ?? null
+}
+
+function lookbackAverage(points: MacroObservation[], asOf: string, months: number): number | null {
+  const start = shiftDateMonths(asOf, -months)
+  const window = observationsInRange(points, start, asOf, true)
+  if (window.length) return averageValue(window)
+  return observationOnOrBefore(points, asOf)?.value ?? null
+}
+
+function trailingHigh(points: MacroObservation[], asOf: string, months: number): number | null {
+  const start = shiftDateMonths(asOf, -months)
+  const window = observationsInRange(points, start, asOf, true)
+  if (!window.length) return observationOnOrBefore(points, asOf)?.value ?? null
+  return window.reduce((high, point) => Math.max(high, point.value), window[0].value)
+}
+
+function lerpClamped(value: number, x0: number, y0: number, x1: number, y1: number): number {
+  if (x0 === x1) return y0
+  const t = (value - x0) / (x1 - x0)
+  return clamp(y0 + t * (y1 - y0))
+}
+
+export function vixLevelScore(vix: number): number {
+  if (vix <= 15) return 1
+  if (vix >= 30) return -1
+  if (vix <= 20) return lerpClamped(vix, 15, 1, 20, 0)
+  return lerpClamped(vix, 20, 0, 30, -1)
+}
+
+export function hyLevelScore(hyOas: number): number {
+  if (hyOas <= 3.5) return 1
+  if (hyOas >= 6) return -1
+  if (hyOas <= 4.5) return lerpClamped(hyOas, 3.5, 1, 4.5, 0)
+  return lerpClamped(hyOas, 4.5, 0, 6, -1)
+}
+
+export function spxDrawdownScore(drawdown: number): number {
+  if (drawdown >= -0.03) return 1
+  if (drawdown <= -0.18) return -1
+  if (drawdown >= -0.08) return lerpClamped(drawdown, -0.03, 1, -0.08, 0)
+  return lerpClamped(drawdown, -0.08, 0, -0.18, -1)
+}
+
+function blendScores(parts: Array<{ weight: number; value: number }>): number | null {
+  if (!parts.length) return null
+  const weightSum = parts.reduce((sum, part) => sum + part.weight, 0)
+  if (!weightSum) return null
+  return parts.reduce((sum, part) => sum + part.weight * part.value, 0) / weightSum
+}
+
 function classifyRegime(ratesAxis: number, riskAxis: number): RegimeId {
   const ratesBullish = ratesAxis < 0
   const riskOn = riskAxis >= 0
@@ -139,51 +220,57 @@ function smilePosition(ratesAxis: number, riskAxis: number, usdReturn: number | 
 }
 
 function scoreAt(macro: MacroSnapshot, asOf: string, lookback: MacroLookbackConfig): RegimePoint | null {
-  const start = shiftDateMonths(asOf, -lookback.months)
   const scale = lookbackScale(lookback.months)
+  const yieldPoints = seriesPoints(macro, 'us10y')
+  const hyPoints = seriesPoints(macro, 'hyOas')
+  const spxPoints = seriesPoints(macro, 'sp500')
+  const vixPoints = seriesPoints(macro, 'vix')
+  const usdPoints = seriesPoints(macro, 'usdBroad')
 
-  const yieldNow = observationOnOrBefore(seriesPoints(macro, 'us10y'), asOf)
-  const yieldThen = observationOnOrBefore(seriesPoints(macro, 'us10y'), start)
-  const hyNow = observationOnOrBefore(seriesPoints(macro, 'hyOas'), asOf)
-  const hyThen = observationOnOrBefore(seriesPoints(macro, 'hyOas'), start)
-  const spxNow = observationOnOrBefore(seriesPoints(macro, 'sp500'), asOf)
-  const spxThen = observationOnOrBefore(seriesPoints(macro, 'sp500'), start)
-  const vixNow = observationOnOrBefore(seriesPoints(macro, 'vix'), asOf)
-  const vixThen = observationOnOrBefore(seriesPoints(macro, 'vix'), start)
-  const usdNow = observationOnOrBefore(seriesPoints(macro, 'usdBroad'), asOf)
-  const usdThen = observationOnOrBefore(seriesPoints(macro, 'usdBroad'), start)
+  const yieldRecent = rollingAverage(yieldPoints, asOf, RECENT_AVERAGE_DAYS)
+  const yieldBase = lookbackAverage(yieldPoints, asOf, lookback.months)
+  const hyNow = observationOnOrBefore(hyPoints, asOf)
+  const hyRecent = rollingAverage(hyPoints, asOf, RECENT_AVERAGE_DAYS)
+  const hyBase = lookbackAverage(hyPoints, asOf, lookback.months)
+  const spxNow = observationOnOrBefore(spxPoints, asOf)
+  const spxRecent = rollingAverage(spxPoints, asOf, RECENT_AVERAGE_DAYS)
+  const spxBase = lookbackAverage(spxPoints, asOf, lookback.months)
+  const spxHigh = trailingHigh(spxPoints, asOf, DRAWDOWN_MONTHS)
+  const vixNow = observationOnOrBefore(vixPoints, asOf)
+  const vixRecent = rollingAverage(vixPoints, asOf, RECENT_AVERAGE_DAYS)
+  const vixBase = lookbackAverage(vixPoints, asOf, lookback.months)
+  const usdRecent = rollingAverage(usdPoints, asOf, RECENT_AVERAGE_DAYS)
+  const usdBase = lookbackAverage(usdPoints, asOf, lookback.months)
 
-  if (!yieldNow || !yieldThen) return null
+  if (yieldRecent == null || yieldBase == null) return null
 
-  const hasHy = Boolean(hyNow && hyThen)
-  if (hasHy && (!spxNow || !spxThen) && (!vixNow || !vixThen)) return null
+  const yieldChangePp = yieldRecent - yieldBase
+  const hyChangePp = hyRecent != null && hyBase != null && hyNow ? hyRecent - hyBase : null
+  const spxReturn = spxRecent != null && spxBase ? spxRecent / spxBase - 1 : null
+  const vixChange = vixRecent != null && vixBase != null ? vixRecent - vixBase : null
+  const usdReturn = usdRecent != null && usdBase ? usdRecent / usdBase - 1 : null
+  const spxDrawdown = spxNow && spxHigh ? spxNow.value / spxHigh - 1 : null
+  const vixLevel = vixNow?.value ?? null
+  const hyLevel = hyNow?.value ?? null
 
-  const yieldChangePp = yieldNow.value - yieldThen.value
-  const hyChangePp = hasHy && hyNow && hyThen ? hyNow.value - hyThen.value : null
-  const spxReturn = spxNow && spxThen && spxThen.value ? spxNow.value / spxThen.value - 1 : null
-  const vixChange = vixNow && vixThen ? vixNow.value - vixThen.value : null
-  const usdReturn = usdNow && usdThen && usdThen.value ? usdNow.value / usdThen.value - 1 : null
-  if (!hasHy && spxReturn == null && vixChange == null) return null
+  const absoluteParts: Array<{ weight: number; value: number }> = []
+  if (hyLevel != null) absoluteParts.push({ weight: ABSOLUTE_WEIGHTS.hyOas, value: hyLevelScore(hyLevel) })
+  if (spxDrawdown != null) absoluteParts.push({ weight: ABSOLUTE_WEIGHTS.sp500, value: spxDrawdownScore(spxDrawdown) })
+  if (vixLevel != null) absoluteParts.push({ weight: ABSOLUTE_WEIGHTS.vix, value: vixLevelScore(vixLevel) })
+  const absolute = blendScores(absoluteParts)
 
-  const ratesAxis = clamp(Math.tanh(yieldChangePp / (0.45 * scale)))
+  const momentumParts: Array<{ weight: number; value: number }> = []
+  if (hyChangePp != null) momentumParts.push({ weight: ABSOLUTE_WEIGHTS.hyOas, value: Math.tanh(-hyChangePp / (0.45 * scale)) })
+  if (spxReturn != null) momentumParts.push({ weight: ABSOLUTE_WEIGHTS.sp500, value: Math.tanh(spxReturn / (0.06 * scale)) })
+  if (vixChange != null) momentumParts.push({ weight: ABSOLUTE_WEIGHTS.vix, value: Math.tanh(-vixChange / (4 * scale)) })
+  const momentum = blendScores(momentumParts)
 
-  const parts: Array<{ weight: number; value: number }> = []
-  if (hyChangePp != null) parts.push({ weight: 0.4, value: Math.tanh(-hyChangePp / (0.7 * scale)) })
-  if (spxReturn != null) parts.push({ weight: 0.35, value: Math.tanh(spxReturn / (0.08 * scale)) })
-  if (vixChange != null) parts.push({ weight: 0.25, value: Math.tanh(-vixChange / (5 * scale)) })
-  if (!parts.length) return null
-  const weightSum = parts.reduce((sum, part) => sum + part.weight, 0)
-  const momentum = parts.reduce((sum, part) => sum + part.weight * part.value, 0) / weightSum
+  if (absolute == null && momentum == null) return null
 
-  let riskAxis: number
-  if (hyNow) {
-    const hyLevel = Math.tanh((4.25 - hyNow.value) / 1.4)
-    const vixLevel = vixNow ? Math.tanh((19 - vixNow.value) / 6) : 0
-    riskAxis = clamp(0.7 * momentum + 0.18 * hyLevel + 0.12 * vixLevel)
-  } else {
-    const vixLevel = vixNow ? Math.tanh((19 - vixNow.value) / 6) : 0
-    riskAxis = clamp((0.7 * momentum + 0.12 * vixLevel) / 0.82)
-  }
+  const ratesAxis = clamp(Math.tanh(yieldChangePp / (0.35 * scale)))
+  const riskAxis = clamp(
+    absolute != null && momentum != null ? 0.6 * absolute + 0.4 * momentum : (absolute ?? momentum ?? 0),
+  )
   const smileX = smilePosition(ratesAxis, riskAxis, usdReturn, spxReturn)
 
   return {
@@ -197,6 +284,9 @@ function scoreAt(macro: MacroSnapshot, asOf: string, lookback: MacroLookbackConf
     spxReturn,
     vixChange,
     usdReturn,
+    spxDrawdown,
+    vixLevel,
+    hyLevel,
   }
 }
 
@@ -343,21 +433,22 @@ function buildReadout(now: RegimePoint, lookback: MacroLookbackConfig, regime: M
   const yieldText =
     now.yieldChangePp == null
       ? 'US 10-year yields are unavailable'
-      : `US 10-year yields ${now.yieldChangePp >= 0 ? 'rose' : 'fell'} ${formatSigned(now.yieldChangePp * 100, 0, ' bp')}`
-  const hyText =
+      : `the 30-day average US 10-year yield is ${formatSigned(now.yieldChangePp * 100, 0, ' bp')} versus its ${lookback.label} average`
+  const hyLevelText =
+    now.hyLevel == null ? 'HY OAS is unavailable' : `HY OAS is ${now.hyLevel.toFixed(2)}%`
+  const hyTrendText =
     now.hyChangePp == null
-      ? 'HY spreads are unavailable'
-      : `HY OAS ${now.hyChangePp >= 0 ? 'widened' : 'tightened'} ${formatSigned(now.hyChangePp * 100, 0, ' bp')}`
-  const equityText =
-    now.spxReturn == null
-      ? now.vixChange == null
-        ? 'equity risk gauges are incomplete'
-        : `VIX moved ${formatSigned(now.vixChange, 1)}`
-      : `the S&P 500 ${now.spxReturn >= 0 ? 'gained' : 'fell'} ${formatSigned(now.spxReturn * 100, 1, '%')}`
+      ? null
+      : `the 30-day average ${now.hyChangePp >= 0 ? 'widened' : 'tightened'} ${formatSigned(now.hyChangePp * 100, 0, ' bp')} versus the ${lookback.label} average`
+  const vixText = now.vixLevel == null ? 'VIX is unavailable' : `VIX is ${now.vixLevel.toFixed(1)}`
+  const drawdownText =
+    now.spxDrawdown == null
+      ? 'the S&P 500 drawdown is unavailable'
+      : `the S&P 500 is ${formatSigned(now.spxDrawdown * 100, 1, '%')} from its 1-year high`
   const usdText =
     now.usdReturn == null
       ? 'The broad dollar print is unavailable'
-      : `The broad dollar ${now.usdReturn >= 0 ? 'strengthened' : 'weakened'} ${formatSigned(now.usdReturn * 100, 1, '%')}`
+      : `The 30-day average broad dollar is ${formatSigned(now.usdReturn * 100, 1, '%')} versus its ${lookback.label} average`
 
   let smileWhy = 'That leaves the reading near the calm middle of the smile, the usual sweet spot for EM FX and credit.'
   if (regime.id === 'crisis') {
@@ -373,7 +464,8 @@ function buildReadout(now: RegimePoint, lookback: MacroLookbackConfig, regime: M
       'Rising US yields and risk-off pressure put the reading on the right wing of the smile, a tougher backdrop for EM funding.'
   }
 
-  return `${yieldText} over ${lookback.label}, ${hyText}, and ${equityText}. ${usdText} over the same window. Markets currently map to ${regime.number}. ${regime.name}. ${smileWhy}`
+  const hyClause = hyTrendText ? `${hyLevelText} and ${hyTrendText}` : hyLevelText
+  return `Risk blends absolute stress with rolling-average trend: ${vixText}, ${hyClause}, and ${drawdownText}. Rates: ${yieldText}. ${usdText}. Markets currently map to ${regime.number}. ${regime.name}. ${smileWhy}`
 }
 
 export function buildHorizonOverview(macro: MacroSnapshot | undefined): HorizonOverview | null {

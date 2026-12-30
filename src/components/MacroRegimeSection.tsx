@@ -110,7 +110,10 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
         <div className="panel-head">
           <div>
             <h2>US Rates × Risk Sentiment</h2>
-            <p>Live 2×2 map of the four EM macro regimes, with today&apos;s marker and the recent path.</p>
+            <p>
+              Live 2×2 map of the four EM macro regimes. Risk blends absolute VIX, HY OAS, and S&P 500 drawdown with
+              30-day vs lookback rolling-average trend.
+            </p>
           </div>
         </div>
         <RegimeMap now={now} trajectory={view.trajectory} trailStep={trailStep} />
@@ -120,7 +123,10 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
         <div className="panel-head">
           <div>
             <h2>The Dollar Smile — Why USD Can Strengthen When US Yields Fall</h2>
-            <p>EM thrives in the calm middle and gets hurt at either extreme. The marker is derived from live rates, risk, and the dollar trend.</p>
+            <p>
+              EM thrives in the calm middle and gets hurt at either extreme. The marker uses rolling-average rates, the
+              blended risk score, and the dollar trend.
+            </p>
           </div>
         </div>
         <DollarSmile now={now} trajectory={view.trajectory} trailStep={trailStep} />
@@ -132,8 +138,9 @@ export function MacroRegimeSection({ macro }: MacroRegimeSectionProps) {
           <div>
             <h2>Underlying drivers</h2>
             <p>
-              FRED levels and {lookback.label} changes aligned to {view.asOf}, the common as-of date behind the regime
-              call. Sparklines cover the same window.
+              Latest FRED levels aligned to {view.asOf}, with {lookback.label} point changes for context. The regime call
+              itself uses absolute stress levels and 30-day vs {lookback.label} rolling averages. Sparklines cover the
+              same window.
             </p>
           </div>
         </div>

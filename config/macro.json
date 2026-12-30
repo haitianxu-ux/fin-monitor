@@ -156,11 +156,11 @@
     }
   ],
   "methodology": [
-    "US Rates axis: change in the 10-year Treasury yield over the selected lookback. Falling yields = US Rates Bullish (left). Rising yields = US Rates Bearish (right).",
-    "Risk Sentiment axis: blend of US HY OAS, S&P 500, and VIX over the same lookback, with a smaller weight on spread and volatility levels so still-calm markets are not labelled a crisis after a modest widening.",
-    "The Now marker uses the latest common FRED date. Marker spacing sets the trail: 1M plots the past 12 month-ends, 6M plots June and December readings over the past 6 years, and 1Y plots year-end readings across the available FRED history. Each marker is scored with the same lookback window. ICE HY OAS on FRED currently covers about three years, so older 6M and 1Y markers score risk from S&P 500 and VIX when HY is unavailable.",
+    "US Rates axis: 30-day rolling average of the 10-year Treasury yield versus its average over the selected lookback. Falling yields = US Rates Bullish (left). Rising yields = US Rates Bearish (right).",
+    "Risk Sentiment axis: 60% absolute stress and 40% rolling-average momentum. Absolute scores map VIX (≤15 calm, 20 neutral, ≥30 stressed), HY OAS (≤3.5% calm, 4.5% neutral, ≥6% stressed), and S&P 500 drawdown from the trailing 1-year high (≥−3% calm, −8% neutral, ≤−18% stressed) onto [−1, +1]. Momentum compares each series’ 30-day average with its 3M / 6M / 1Y average.",
+    "The Now marker uses the latest common FRED date. Marker spacing sets the trail: 1M plots the past 12 month-ends, 6M plots June and December readings over the past 6 years, and 1Y plots year-end readings across the available FRED history. Each marker is scored with the same lookback window. ICE HY OAS on FRED currently covers about three years, so older markers re-weight absolute stress and momentum across S&P 500 and VIX when HY is unavailable.",
     "The 3M / 6M / 1Y summary strip scores the same snapshot on all three lookbacks so a short-term flip can be read against the medium-term and cyclical windows.",
     "Dollar Smile position maps crisis / risk-off to the left safe-haven wing, goldilocks to the calm middle, and rising US yields or hawkish reflation to the right yield-appeal wing.",
-    "Holiday gaps and FRED missing values marked '.' are skipped. Driver cards use the common as-of date so levels and lookback changes match the regime call. USD Broad can lag the other daily series by a few sessions."
+    "Holiday gaps and FRED missing values marked '.' are skipped. Driver cards still show latest levels and point lookback changes for context; the regime call uses rolling averages. USD Broad can lag the other daily series by a few sessions."
   ]
 }

@@ -25,7 +25,7 @@
       "label": "US Macro & Dollar Smile",
       "title": "US Macro & Dollar Smile",
       "kind": "macro-regimes",
-      "description": "Live US rates × risk-sentiment map for emerging markets, with the Dollar Smile showing where markets sit now. A 3M / 6M / 1Y summary strip scores the tactical, medium-term, and cyclical windows together. The model uses FRED 10-year Treasury yields, US high-yield spreads, equities, VIX, and the broad dollar, refreshed on the scheduled GitHub Pages deploy.",
+      "description": "Live US rates × risk-sentiment map for emerging markets, with the Dollar Smile showing where markets sit now. A 3M / 6M / 1Y summary strip scores the tactical, medium-term, and cyclical windows together. Risk blends absolute VIX, high-yield spreads, and S&P 500 drawdown with 30-day vs lookback rolling-average trend, using FRED 10-year Treasury yields, US high-yield spreads, equities, VIX, and the broad dollar.",
       "indicatorIds": [],
       "defaultIndicatorId": "",
       "enabled": true
